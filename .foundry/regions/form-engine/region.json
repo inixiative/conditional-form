@@ -1,0 +1,58 @@
+{
+  "id": "form-engine",
+  "title": "Form model, generation and validation",
+  "routing": "Is this about building the ModelGroup/records/elements input, turning it into a schema with generateForm, checking or correcting a submission with validateFormSubmission, or writing json-rules conditions (conditions: true, <key>Model, additionalContext, exemptFields, extractDependencies)? Jobs: define selectable models and their fields, show a field only when something is chosen, validate or clean submitted form data on the server, install or build the package.",
+  "concepts": [
+    "package-setup",
+    "form-model",
+    "form-generation",
+    "submission-validation",
+    "conditions"
+  ],
+  "tokens": 9408,
+  "tokenMethod": "chars/4",
+  "files": {
+    "recognise": {
+      "path": "recognise.md",
+      "tokens": 1191,
+      "experimental": true,
+      "note": "a smaller recognise-only document; knowledge.md is the Warden document"
+    },
+    "knowledge": {
+      "path": "knowledge.md",
+      "tokens": 9408
+    }
+  },
+  "runsAgreed": 3,
+  "sources": {
+    "docs": [
+      "README.md",
+      "TESTING.md"
+    ],
+    "docUnits": [
+      "doc:README.md#preface",
+      "doc:README.md#features",
+      "doc:README.md#installation",
+      "doc:TESTING.md#quick-start",
+      "doc:TESTING.md#integration-with-existing-projects",
+      "doc:README.md#quick-start",
+      "doc:README.md#core-concepts",
+      "doc:README.md#advanced-usage",
+      "doc:README.md#examples",
+      "doc:README.md#api-reference",
+      "doc:README.md#validation-behavior",
+      "doc:TESTING.md#debugging",
+      "doc:TESTING.md#common-issues"
+    ],
+    "catalogClusters": [
+      "primitive-conditions",
+      "primitive-form-generation",
+      "primitive-form-model",
+      "primitive-validation"
+    ],
+    "codeEntries": 10,
+    "docMembers": 13
+  },
+  "bypassLines": 6,
+  "glossaryTerms": 27
+}

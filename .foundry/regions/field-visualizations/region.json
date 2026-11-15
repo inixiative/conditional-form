@@ -1,0 +1,56 @@
+{
+  "id": "field-visualizations",
+  "title": "Field visualization types",
+  "routing": "Is this about which `visualization` string a field uses (text, email, textarea, number, select/selectSingle, selectMulti, radio, checkbox, switch, date/time/datetime, slider/range, color, hidden), its `config` (placeholder, required, rows, min/max/step, showValue), VisualizationField, VISUALIZATION_COMPONENTS or one of the field components (TextField ... HiddenField)? Jobs: pick an input type, configure it, render one field, explain why a field shows as a text box.",
+  "concepts": [
+    "visualizations"
+  ],
+  "tokens": 8112,
+  "tokenMethod": "chars/4",
+  "files": {
+    "recognise": {
+      "path": "recognise.md",
+      "tokens": 970,
+      "experimental": true,
+      "note": "a smaller recognise-only document; knowledge.md is the Warden document"
+    },
+    "knowledge": {
+      "path": "knowledge.md",
+      "tokens": 8112
+    }
+  },
+  "runsAgreed": 3,
+  "sources": {
+    "docs": [
+      "README.md",
+      "docs/visualizations/README.md",
+      "docs/visualizations/number.md",
+      "docs/visualizations/slider.md",
+      "docs/visualizations/text.md",
+      "docs/visualizations/textarea.md"
+    ],
+    "docUnits": [
+      "doc:README.md#core-concepts",
+      "doc:docs/visualizations/README.md#preface",
+      "doc:docs/visualizations/README.md#overview",
+      "doc:docs/visualizations/README.md#visualization-types",
+      "doc:docs/visualizations/README.md#common-config-properties",
+      "doc:docs/visualizations/number.md#config-options",
+      "doc:docs/visualizations/number.md#examples",
+      "doc:docs/visualizations/slider.md#usage-modes",
+      "doc:docs/visualizations/text.md#preface",
+      "doc:docs/visualizations/text.md#config-options",
+      "doc:docs/visualizations/text.md#examples",
+      "doc:docs/visualizations/textarea.md#config-options",
+      "doc:docs/visualizations/textarea.md#examples"
+    ],
+    "catalogClusters": [
+      "primitive-form-model",
+      "primitive-visualizations"
+    ],
+    "codeEntries": 14,
+    "docMembers": 6
+  },
+  "bypassLines": 4,
+  "glossaryTerms": 21
+}

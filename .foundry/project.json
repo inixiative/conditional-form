@@ -1,0 +1,4 @@
+{
+  "$comment": "conditional-form's shared Foundry settings. The chorus is on: .foundry/regions holds the generated region Wardens, the only Wardens Foundry runs. To turn it off for yourself, set projects[<conditional-form id>].chorus.enabled = false in your Foundry settings.",
+  "chorus": { "enabled": true }
+}

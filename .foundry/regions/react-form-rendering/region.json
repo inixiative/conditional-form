@@ -1,0 +1,43 @@
+{
+  "id": "react-form-rendering",
+  "title": "Rendering forms in React",
+  "routing": "Is this about showing a GeneratedFormSchema in React: DynamicForm with DynamicForm.Models / DynamicForm.Options, values/onChange/context/models props, FieldRenderer for one key, the useDynamicForm or useFieldState hooks, the sample schema/models/values, swapping UI primitives through the components prop or defaultShadcnComponents, or loading the form client-side in Next.js? Jobs: render a conditional form, lay out fields myself, hide fields live as answers change, restyle or replace inputs, try the demo app.",
+  "concepts": [
+    "dynamic-form",
+    "default-components"
+  ],
+  "tokens": 5918,
+  "tokenMethod": "chars/4",
+  "files": {
+    "recognise": {
+      "path": "recognise.md",
+      "tokens": 882,
+      "experimental": true,
+      "note": "a smaller recognise-only document; knowledge.md is the Warden document"
+    },
+    "knowledge": {
+      "path": "knowledge.md",
+      "tokens": 5918
+    }
+  },
+  "runsAgreed": 3,
+  "sources": {
+    "docs": [
+      "TESTING.md"
+    ],
+    "docUnits": [
+      "doc:TESTING.md#quick-start",
+      "doc:TESTING.md#testing-different-scenarios",
+      "doc:TESTING.md#debugging",
+      "doc:TESTING.md#common-issues"
+    ],
+    "catalogClusters": [
+      "primitive-default-components",
+      "primitive-dynamic-form"
+    ],
+    "codeEntries": 25,
+    "docMembers": 5
+  },
+  "bypassLines": 5,
+  "glossaryTerms": 20
+}

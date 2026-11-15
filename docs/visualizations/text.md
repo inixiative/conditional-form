@@ -1,18 +1,17 @@
 # Text Visualization
 
-Single-line text input field.
+Single-line text input field. `email`, `url`, `tel` and `password` render the same component with that input type and read the same config.
 
 ## Config Options
 
 ```typescript
 config: {
   placeholder?: string;  // Placeholder text
-  required?: boolean;    // Mark field as required
-  minLength?: number;    // Minimum character length
-  maxLength?: number;    // Maximum character length
-  pattern?: string;      // Regex pattern for validation
+  required?: boolean;    // Adds an asterisk to the label (not enforced)
 }
 ```
+
+The renderer passes only `placeholder` and `required` to the input. Length and pattern limits (`minLength`, `maxLength`, `pattern`) are not applied today, and `validateFormSubmission` only checks values against `options`.
 
 ## Examples
 
@@ -22,9 +21,7 @@ config: {
   "visualization": "text",
   "config": {
     "placeholder": "Enter your full name",
-    "required": true,
-    "minLength": 2,
-    "maxLength": 100
+    "required": true
   }
 }
 ```
@@ -34,8 +31,7 @@ config: {
   "label": "Username",
   "visualization": "text",
   "config": {
-    "placeholder": "alphanumeric only",
-    "pattern": "^[a-zA-Z0-9]+$"
+    "placeholder": "alphanumeric only"
   }
 }
 ```

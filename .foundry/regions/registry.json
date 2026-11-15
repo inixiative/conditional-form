@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "project": "conditional-form",
+  "builtFrom": {
+    "docs": [
+      "README.md",
+      "TESTING.md",
+      "docs/visualizations/README.md",
+      "docs/visualizations/text.md",
+      "docs/visualizations/textarea.md",
+      "docs/visualizations/number.md",
+      "docs/visualizations/slider.md"
+    ],
+    "excluded": [
+      {
+        "path": "src/formGenerationPlan.md",
+        "kind": "history",
+        "reason": "The original design plan (resources joined to elements through ResourceFormElement, order arrays); superseded by records carrying their own `elements`."
+      },
+      {
+        "path": "src/generateFormPlan.md",
+        "kind": "history",
+        "reason": "The implementation plan of generateForm; superseded by the code."
+      },
+      {
+        "path": "test-react-app/README.md",
+        "kind": "vendored",
+        "reason": "The unchanged Vite React template README."
+      },
+      {
+        "path": "index.ts",
+        "kind": "excluded",
+        "reason": "The root index.ts is a leftover `console.log(\"Hello via Bun!\")` from bun init; the package entries are src/index.ts and src/react/index.ts."
+      },
+      {
+        "path": "tsup.config.ts",
+        "kind": "excluded",
+        "reason": "This repo's build config (two entries, cjs+esm, dts, react external); the brief carries it."
+      },
+      {
+        "path": "test-react-app/**",
+        "kind": "excluded",
+        "reason": "The Vite demo app (JSX pages per scenario); a consumer of the package, not part of it. TESTING.md points at it."
+      },
+      {
+        "path": "db/prisma/*.prisma",
+        "kind": "excluded",
+        "reason": "Schema fragments the pipeline does not read; the brief names the three tables."
+      }
+    ],
+    "catalog": "code read through the repo's Atlas map when it has one, else the plan's code scope; described with Foundry's catalog describer prompts",
+    "atlas": ".atlas/concepts.ts",
+    "libraries": {},
+    "method": "three independent model proposals, item-level majority vote (2 of 3), seams to the size ceiling, per-region authoring"
+  },
+  "concepts": [
+    {
+      "tag": "package-setup",
+      "atlas": null,
+      "description": "What the package is and how to consume it: Paused status, install, root vs /react entries, bun build/test, the test-react-app demo, bundler (Next ssr:false, Vite) and tsconfig jsx setup",
+      "region": "form-engine"
+    },
+    {
+      "tag": "form-model",
+      "atlas": "primitive:form-model",
+      "description": "The input a caller builds: ModelGroup {label,key,records}, records with elements [{key, formElement}], FormElement, FormElementOption, FormElementVisualizationType, dotted array keys",
+      "region": "form-engine"
+    },
+    {
+      "tag": "form-generation",
+      "atlas": "primitive:form-generation",
+      "description": "generateForm(models) -> GeneratedFormSchema {order, fields}: model-selector fields (radio <=4 else select, getRecordLabel), one FormField per defining record ANDed with the record-selected condition, defaultOptionId",
+      "region": "form-engine"
+    },
+    {
+      "tag": "submission-validation",
+      "atlas": "primitive:validation",
+      "description": "validateFormSubmission -> ValidationResult/ValidationError: drop hidden/unknown keys, option replace/auto-select, defaults, model-id checks, exemptFields, configuration errors",
+      "region": "form-engine"
+    },
+    {
+      "tag": "conditions",
+      "atlas": "primitive:conditions",
+      "description": "json-rules conditions on every element and option (true = always, undefined throws), the context (additionalContext, values, <key>Model), extractDependencies/getDependencyValues",
+      "region": "form-engine"
+    },
+    {
+      "tag": "dynamic-form",
+      "atlas": "primitive:dynamic-form",
+      "description": "Rendering a schema in React: DynamicForm (.Models/.Options, props, context), FieldRenderer, useFieldState, useDynamicForm, sample schema/models/values, stale src/react/types.ts props, known renderer issues",
+      "region": "react-form-rendering"
+    },
+    {
+      "tag": "default-components",
+      "atlas": "primitive:default-components",
+      "description": "The injectable UI primitives: defaultShadcnComponents and the DynamicForm components prop merged over them, styling",
+      "region": "react-form-rendering"
+    },
+    {
+      "tag": "visualizations",
+      "atlas": "primitive:visualizations",
+      "description": "Choosing a field type: the visualization strings VisualizationField handles (aliases, text fallback), each type's config (text, textarea, number, slider...), the field components and VISUALIZATION_COMPONENTS",
+      "region": "field-visualizations"
+    }
+  ],
+  "regions": [
+    {
+      "id": "form-engine",
+      "tokens": 9408,
+      "recogniseTokens": 1191,
+      "concepts": [
+        "package-setup",
+        "form-model",
+        "form-generation",
+        "submission-validation",
+        "conditions"
+      ],
+      "runsAgreed": 3
+    },
+    {
+      "id": "react-form-rendering",
+      "tokens": 5918,
+      "recogniseTokens": 882,
+      "concepts": [
+        "dynamic-form",
+        "default-components"
+      ],
+      "runsAgreed": 3
+    },
+    {
+      "id": "field-visualizations",
+      "tokens": 8112,
+      "recogniseTokens": 970,
+      "concepts": [
+        "visualizations"
+      ],
+      "runsAgreed": 3
+    }
+  ],
+  "dropped": {
+    "doc:README.md#license": "Only says 'MIT'; nothing to reuse or obey."
+  }
+}

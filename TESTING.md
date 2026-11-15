@@ -2,34 +2,36 @@
 
 ## Quick Start
 
-### 1. Using Bun/Node.js
+### 1. Using the demo app
+
+`test-react-app/` is a Vite app that installs this package from `file:../` and has one page per scenario (basic, complex, field types, validation, defaults, dynamic options).
 
 ```bash
-# Install dependencies
-bun install react react-dom
-# or
-npm install react react-dom
-
-# Run the example
-bun run src/react/example.tsx
+bun install && bun run build   # the demo imports the built package
+cd test-react-app
+bun install
+bun run dev
 ```
+
+The unit tests for the core generator and validator run with `bun test` from the repo root.
 
 ### 2. Using a React App
 
 Create a new React app and import the components:
 
 ```tsx
-import { DynamicForm, defaultShadcnComponents } from 'conditional-form';
+import { useState } from 'react';
+import { DynamicForm } from '@inixiative/conditional-form/react';
 
 function App() {
   const [values, setValues] = useState({});
   
+  // `components` is optional: anything you pass is merged over defaultShadcnComponents
   return (
     <DynamicForm
       schema={yourSchema}
       values={values}
       onChange={setValues}
-      components={defaultShadcnComponents}
     >
       <DynamicForm.Models />
       <DynamicForm.Options />
@@ -37,10 +39,6 @@ function App() {
   );
 }
 ```
-
-### 3. Using the Test HTML File
-
-Open `test-react.html` in a browser. This provides a standalone test without build tools.
 
 ## Testing Different Scenarios
 
@@ -84,9 +82,8 @@ setValues({ gameId: 'poker' });
 
 ### Testing Custom Components
 ```tsx
-// Override default components
+// Override some default components; the rest come from defaultShadcnComponents
 const customComponents = {
-  ...defaultShadcnComponents,
   Input: MyCustomInput,
   Select: MyCustomSelect
 };
@@ -101,7 +98,7 @@ const customComponents = {
 
 ### Testing Validation
 ```tsx
-import { validateFormSubmission } from 'conditional-form';
+import { validateFormSubmission } from '@inixiative/conditional-form';
 
 const result = validateFormSubmission(values, models);
 if (result.errors) {
@@ -117,7 +114,7 @@ if (result.errors) {
 import dynamic from 'next/dynamic';
 
 const DynamicForm = dynamic(
-  () => import('conditional-form').then(mod => mod.DynamicForm),
+  () => import('@inixiative/conditional-form/react').then(mod => mod.DynamicForm),
   { ssr: false }
 );
 ```
@@ -127,14 +124,14 @@ const DynamicForm = dynamic(
 // vite.config.ts
 export default {
   optimizeDeps: {
-    include: ['conditional-form']
+    include: ['@inixiative/conditional-form']
   }
 };
 ```
 
 ### Create React App
 ```tsx
-import { DynamicForm } from 'conditional-form';
+import { DynamicForm } from '@inixiative/conditional-form/react';
 // Works out of the box
 ```
 
@@ -142,13 +139,13 @@ import { DynamicForm } from 'conditional-form';
 
 ### Enable Console Logging
 ```tsx
-// The components log warnings for condition evaluation failures
-// Check browser console for details
+// useFieldState logs a console warning when a condition throws, when several
+// definitions match one key, and VisualizationField warns on an unknown visualization
 ```
 
 ### Inspect Field Dependencies
 ```tsx
-import { extractDependencies } from 'conditional-form';
+import { extractDependencies } from '@inixiative/conditional-form/react';
 
 const deps = extractDependencies(field.conditions);
 console.log(`Field depends on:`, Array.from(deps));
@@ -162,6 +159,7 @@ console.log(`Field depends on:`, Array.from(deps));
 
 ## Common Issues
 
-1. **Fields not showing**: Check condition syntax and ensure json-rules operators are correct
-2. **Components not styled**: Make sure to include CSS or use the default components
-3. **Type errors**: Ensure TypeScript is configured with `"jsx": "react"` in tsconfig
+1. **Fields not showing**: Check condition syntax and ensure json-rules operators are correct. A condition that throws hides the field or option; `conditions: undefined` throws, so give every field and option a condition (`true` for always).
+2. **`DynamicForm.Models` shows no choices for a `generateForm` schema**: `generateForm` builds model-selector options with `conditions: undefined`, which hides every option in the renderer. Set each model-selector option's `conditions` to `true` before rendering, or render the model fields yourself.
+3. **Components not styled**: The default components render plain elements with shadcn-style class names; bring your own CSS (the demo uses `test-react-app/src/shadcn-defaults.css`) or pass your own components.
+4. **Type errors**: The package's tsconfig uses `"jsx": "react-jsx"`; use the same in your project

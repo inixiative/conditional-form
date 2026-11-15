@@ -43,9 +43,9 @@ const games: ModelGroup = {
             visualization: 'select',
             conditions: true,
             options: [
-              { id: 'blitz', label: 'Blitz (5 min)', value: 'blitz' },
-              { id: 'rapid', label: 'Rapid (15 min)', value: 'rapid' },
-              { id: 'classical', label: 'Classical (30 min)', value: 'classical' }
+              { id: 'blitz', label: 'Blitz (5 min)', value: 'blitz', conditions: true },
+              { id: 'rapid', label: 'Rapid (15 min)', value: 'rapid', conditions: true },
+              { id: 'classical', label: 'Classical (30 min)', value: 'classical', conditions: true }
             ]
           }
         }
@@ -66,6 +66,10 @@ const submission = {
 const result = validateFormSubmission(submission, [games]);
 ```
 
+Every element and every option needs a `conditions` value. Use `true` for "always shown". `validateFormSubmission` passes it to json-rules `check`, and `check(undefined, ...)` throws.
+
+The Quick Start trims the record types. The full `FormElement` and `FormElementOption` interfaces in `src/types/models.ts` also carry database fields such as `createdAt`, `order` and `formElementId`, so plain object literals like the one above need a cast in strict TypeScript.
+
 ## Core Concepts
 
 ### Model Groups
@@ -85,27 +89,34 @@ interface ModelGroup<Model = any, TResource extends string = string> {
 Form elements define the fields associated with each model:
 
 ```typescript
+// The fields the generator and validator read (see src/types/models.ts for all of them)
 interface FormElement {
   id: string;
   label: string;
   visualization: FormElementVisualizationType;
-  conditions?: any;  // JSON rules conditions
-  options?: FormElementOption[];
+  conditions: any;           // json-rules condition; `true` means always shown
+  options?: FormElementOption[];  // each option has its own `conditions`
   defaultValue?: any;
+  defaultOptionId?: string;  // resolved to the option's value as the default
   helperText?: string;
-  disabled?: boolean;
-  locked?: boolean;
+  disabled: boolean;
+  locked: boolean;
 }
 ```
 
+A record's `elements` pair a form key with a `FormElement`. When several selectable records define the same key, `generateForm` keeps one field definition per record and ANDs each definition's `conditions` with "this record is selected".
+
 ### Visualization Types
 
-Supported UI components:
-- `text`, `textarea`, `number`, `email`, `url`, `tel`
-- `select`, `radio`, `checkbox`, `switch`
-- `date`, `time`, `datetime`
-- `file`, `image`, `color`, `range`
-- `code`, `markdown`, `richtext`
+`visualization` is a string. The React renderer (`VisualizationField`) handles these values:
+- `text`, `email`, `url`, `tel`, `password`: a text input of that type
+- `textarea`, `number`
+- `select` (or `selectSingle`), `selectMulti`, `radio`
+- `checkbox` (a checkbox group when the field has options), `switch`
+- `date`, `time`, `datetime` (`time` currently renders a date-and-time input)
+- `slider` (or `range`), `color`, `hidden`
+
+Any other value renders as a text input and logs a warning. That includes several members of the `FormElementVisualizationType` enum, such as `multiSelect`, `constant`, `datePicker` and `filePicker`.
 
 ### Conditional Logic
 
@@ -172,23 +183,27 @@ Validates and auto-corrects form submissions.
 The validation system automatically handles several scenarios:
 
 ### Auto-Selection
-- **Single Option**: When only one option is available, it's automatically selected
-- **Default Values**: Uses default values when fields are missing
+- **Model selection**: A missing model key is set to the group's first record
+- **Single Option**: When a value is missing or invalid and exactly one option is visible, that option is selected
+- **Default Values**: A missing field takes its `defaultValue` (or the value of `defaultOptionId`)
 
 ### Error Handling
-- **Invalid Values**: Removes invalid selections and reports errors
-- **Missing Fields**: Removes fields that no longer exist in the schema
-- **Multiple Options**: Reports error when invalid value has multiple valid alternatives
+- **Hidden or unknown fields**: Removes values for keys that are not in the schema or whose conditions are not met, without an error
+- **Invalid Values**: An invalid value is removed silently when no option is visible, replaced when one is, and removed with an error (carrying `expectedValue`) when several are
+- **Options whose conditions fail**: A value whose option is no longer allowed is swapped for an allowed option where possible, otherwise it is reported
+- **Invalid model id**: Reported as an error
+- **Configuration error**: Reported when more than one definition for a key matches the current context
 
 ### Conditional Fields
 - Fields are validated only when their conditions are met
-- Context includes both form values and full model objects
+- The condition context is `additionalContext`, then the submitted values, then `<key>Model` for each model group (the selected record object)
+- `updated` keeps only schema keys, model keys and `exemptFields`
 
 ## Advanced Usage
 
 ### Array Fields
 
-Support for array notation in field keys:
+Field keys may use dotted array notation. The key is kept as a literal string, so the submission holds `{ 'tournaments.0.format': ... }`, not a nested array:
 
 ```typescript
 {
@@ -215,12 +230,12 @@ const result = validateFormSubmission(
 
 ### Model Context Access
 
-In conditions, you can access full model objects:
+In conditions, you can access the selected record of each model group as `<key>Model`. For a group with `key: 'gameId'`, that is `gameIdModel`:
 
 ```typescript
 // Access model properties in conditions
 conditions: {
-  field: 'gameModel.maxPlayers',
+  field: 'gameIdModel.maxPlayers',
   operator: 'greaterThan',
   value: 4
 }

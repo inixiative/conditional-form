@@ -7,7 +7,7 @@ Numeric input field.
 ```typescript
 config: {
   placeholder?: string;  // Placeholder text
-  required?: boolean;    // Mark field as required
+  required?: boolean;    // Adds an asterisk to the label (not enforced)
   min?: number;         // Minimum value
   max?: number;         // Maximum value
   step?: number;        // Step increment (default: 1)

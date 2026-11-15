@@ -7,12 +7,12 @@ Multi-line text input field.
 ```typescript
 config: {
   placeholder?: string;  // Placeholder text
-  required?: boolean;    // Mark field as required
-  rows?: number;        // Number of visible rows (default: 4)
-  minLength?: number;   // Minimum character length
-  maxLength?: number;   // Maximum character length
+  required?: boolean;    // Adds an asterisk to the label (not enforced)
+  rows?: number;        // Number of visible rows (default: 3)
 }
 ```
+
+Length limits (`minLength`, `maxLength`) are not applied today.
 
 ## Examples
 
@@ -22,8 +22,7 @@ config: {
   "visualization": "textarea",
   "config": {
     "placeholder": "Enter a detailed description...",
-    "rows": 6,
-    "maxLength": 500
+    "rows": 6
   }
 }
 ```
