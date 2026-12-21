@@ -2,282 +2,307 @@
 
 > **Paused.** Not actively maintained and not recommended for use; it may be revived. One of the [inixiative](https://www.inixiative.com) projects; see [all of them](https://github.com/inixiative).
 
-Generates and validates forms from model configurations, showing or hiding each field with an [`@inixiative/json-rules`](https://github.com/inixiative/json-rules) condition.
+**Model-driven form schema generation, submission validation that strips hidden keys and replaces disallowed options, and React rendering backed by [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).** MIT licensed.
 
-## Features
+## Three layers from one model list
 
-- **Dynamic Form Generation**: Generate form schemas from model configurations
-- **Conditional Field Rendering**: Show/hide fields based on JSON rules
-- **Validation**: removes values a field no longer allows and reports an error for each
-- **Model-Based Structure**: Build forms around selectable models (products, templates, etc.)
-- **TypeScript**: generic types for your models
+| Layer | Entry point | What it does |
+| --- | --- | --- |
+| Schema generation | [`generateForm`](#generate-a-form-schema-from-models) | Builds selector fields and record-scoped field definitions from a list of model groups. |
+| Submission validation | [`validateFormSubmission`](#validate-and-clean-submissions) | Strips hidden or unknown keys, fills defaults, swaps disallowed options, and reports invalid choices. |
+| React renderer | [`@inixiative/conditional-form/react`](#render-in-react) | Renders only the fields and options whose conditions hold, with swappable input widgets. |
 
-## Installation
+## Install
 
 ```bash
-npm install @inixiative/conditional-form
-# or
 bun add @inixiative/conditional-form
+# or
+npm install @inixiative/conditional-form
 ```
 
-## Quick Start
+`@inixiative/json-rules` (`^1.0.2`) and `lodash` (`^4.17.21`) install automatically as runtime dependencies (in `v0.1.0`, `@types/lodash` `^4.17.20` is also listed in `dependencies`). `react` (`^19.1.0`), `react-dom` (`^19.1.0`), and `typescript` (`^5.8.3`) are peer dependencies.
 
-```typescript
-import { generateForm, validateFormSubmission } from '@inixiative/conditional-form';
-import type { ModelGroup } from '@inixiative/conditional-form';
+## Generate a form schema from models
 
-// Define your models
+Each `ModelGroup` represents a selectable set of records (such as games, templates, or products). Each record can attach form elements under `elements`. `generateForm` creates one selector field per group, then collects every attached element and scopes its `conditions` to the record that owns it.
+
+```ts
+import { generateForm, type ModelGroup } from '@inixiative/conditional-form';
+
 const games: ModelGroup = {
   label: 'Game',
   key: 'gameId',
   records: [
     {
-      id: 'game-1',
+      id: 'chess',
       name: 'Chess',
+      maxPlayers: 2,
       elements: [
+        {
+          key: 'rated',
+          formElement: {
+            id: 'el-rated',
+            label: 'Rated Match',
+            visualization: 'switch',
+            conditions: true,
+            defaultValue: true,
+          },
+        },
         {
           key: 'timeControl',
           formElement: {
-            id: 'time-control',
+            id: 'el-time-control',
             label: 'Time Control',
             visualization: 'select',
             conditions: true,
+            defaultOptionId: 'rapid',
             options: [
               { id: 'blitz', label: 'Blitz (5 min)', value: 'blitz', conditions: true },
               { id: 'rapid', label: 'Rapid (15 min)', value: 'rapid', conditions: true },
-              { id: 'classical', label: 'Classical (30 min)', value: 'classical', conditions: true }
-            ]
-          }
-        }
-      ]
-    }
-  ]
+              {
+                id: 'classical',
+                label: 'Classical (30 min)',
+                value: 'classical',
+                conditions: {
+                  all: [
+                    { field: 'rated', operator: 'equals', value: true },
+                    { field: 'role', operator: 'equals', value: 'host' },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      id: 'poker',
+      name: 'Poker',
+      maxPlayers: 9,
+      elements: [
+        {
+          key: 'variant',
+          formElement: {
+            id: 'el-variant',
+            label: 'Poker Variant',
+            visualization: 'radio',
+            conditions: true,
+            options: [
+              { id: 'holdem', label: "Texas Hold'em", value: 'holdem', conditions: true },
+              { id: 'omaha', label: 'Omaha', value: 'omaha', conditions: true },
+            ],
+          },
+        },
+        {
+          key: 'rebuyAllowed',
+          formElement: {
+            id: 'el-rebuy',
+            label: 'Allow Rebuys',
+            visualization: 'checkbox',
+            conditions: { field: 'variant', operator: 'equals', value: 'holdem' },
+          },
+        },
+        {
+          key: 'tableSeats',
+          formElement: {
+            id: 'el-seats',
+            label: 'Table Seats',
+            visualization: 'number',
+            conditions: { field: 'gameIdModel.maxPlayers', operator: 'greaterThan', value: 4 },
+            defaultValue: 6,
+          },
+        },
+      ],
+    },
+  ],
 };
 
-// Generate form schema
-const formSchema = generateForm([games]);
-
-// Validate a submission
-const submission = {
-  gameId: 'game-1',
-  timeControl: 'blitz'
-};
-
-const result = validateFormSubmission(submission, [games]);
+const schema = generateForm([games]);
+// schema.order -> ['gameId', 'rated', 'timeControl', 'variant', 'rebuyAllowed', 'tableSeats']
+// schema.fields.gameId[0].visualization -> 'radio' (<= 4 records uses 'radio', 5+ uses 'select')
+// schema.fields.timeControl[0].defaultValue -> 'rapid' (resolved from defaultOptionId)
+// schema.fields.rebuyAllowed[0].conditions -> {
+//   all: [
+//     { field: 'variant', operator: 'equals', value: 'holdem' },
+//     { field: 'gameId', operator: 'equals', value: 'poker' },
+//   ]
+// }
 ```
 
-Every element and every option needs a `conditions` value. Use `true` for "always shown". `validateFormSubmission` passes it to json-rules `check`, and `check(undefined, ...)` throws.
+- **`conditions` is a `@inixiative/json-rules` rule:** `{ field, operator, value }` compares one path in the context (operators such as `equals` and `greaterThan`); `all` and `any` wrap a list of rules as AND / OR; `true` always holds.
+- **Selector fields come first:** Each `ModelGroup` emits a field at `modelGroup.key` with `isModel: true`, `conditions: true`, and `defaultValue` set to the first record's `id`. Option labels resolve in order: `record.label || record.name || record.title || String(record)`. Its generated options carry `conditions: undefined`. Validation skips model keys so it does not throw, while rendering hides any option whose `conditions` is `undefined` until set to `true`.
+- **Condition scoping:** Every element's `conditions` is combined with `{ field: modelGroup.key, operator: 'equals', value: record.id }`. Records in one group sharing the same `formElement.id` merge into one `{ any: [...] }` condition; distinct IDs under the same `key` stay as separate entries in `schema.fields[key]`.
+- **Condition context (`<key>Model` and `role`):** Conditions evaluate against a merged context: caller-supplied context first (here `role`, a value your app supplies alongside the submission; it is not a form field), then current submission values, then `<key>Model` (each group's selected record object, so `gameIdModel.maxPlayers` reads Poker's `maxPlayers: 9`).
+- **Explicit `conditions` on options:** Pass `conditions: true` on every always-visible option. An option with `conditions: undefined` makes `@inixiative/json-rules` `check` throw in `validateFormSubmission`, and rendering hides it. An element may omit `conditions` (or pass `true`), and `generateForm` scopes it to its record.
+- **Omit `options` on non-choice fields:** Leave `options` unset on `text`, `number`, `switch`, and single-toggle `checkbox` fields. Passing an empty array (`options: []`) tells `validateFormSubmission` that zero options are visible, which strips the submitted value.
+- **`key` and `visualization` on each element:** The element `key` is the field name in `schema.fields`, `schema.order`, and the submission (`rated`, `timeControl`, and so on). `visualization` names the widget the React renderer draws (`switch`, `select`, `radio`, `checkbox`, and `number` here); validation ignores it.
 
-The Quick Start trims the record types. The full `FormElement` and `FormElementOption` interfaces in `src/types/models.ts` also carry database fields such as `createdAt`, `order` and `formElementId`, so plain object literals like the one above need a cast in strict TypeScript.
+## Validate and clean submissions
 
-## Core Concepts
+`validateFormSubmission(submission, models, exemptFields?, additionalContext?)` regenerates the schema from `models`, evaluates every field and option condition against the merged context, and returns `{ original, updated, changed, errors }`.
 
-### Model Groups
+```ts
+import { validateFormSubmission } from '@inixiative/conditional-form';
 
-A ModelGroup represents a collection of selectable models (e.g., products, templates):
-
-```typescript
-interface ModelGroup<Model = any, TResource extends string = string> {
-  label: string;  // Display name (e.g., "Game", "Template")
-  key: string;    // Form field key (e.g., "gameId", "templateId")
-  records: ModelWithElements<Model, TResource>[];  // Available options
-}
-```
-
-### Form Elements
-
-Form elements define the fields associated with each model:
-
-```typescript
-// The fields the generator and validator read (see src/types/models.ts for all of them)
-interface FormElement {
-  id: string;
-  label: string;
-  visualization: FormElementVisualizationType;
-  conditions: any;           // json-rules condition; `true` means always shown
-  options?: FormElementOption[];  // each option has its own `conditions`
-  defaultValue?: any;
-  defaultOptionId?: string;  // resolved to the option's value as the default
-  helperText?: string;
-  disabled: boolean;
-  locked: boolean;
-}
-```
-
-A record's `elements` pair a form key with a `FormElement`. When several selectable records define the same key, `generateForm` keeps one field definition per record and ANDs each definition's `conditions` with "this record is selected".
-
-### Visualization Types
-
-`visualization` is a string. The React renderer (`VisualizationField`) handles these values:
-- `text`, `email`, `url`, `tel`, `password`: a text input of that type
-- `textarea`, `number`
-- `select` (or `selectSingle`), `selectMulti`, `radio`
-- `checkbox` (a checkbox group when the field has options), `switch`
-- `date`, `time`, `datetime` (`time` currently renders a date-and-time input)
-- `slider` (or `range`), `color`, `hidden`
-
-Any other value renders as a text input and logs a warning. That includes several members of the `FormElementVisualizationType` enum, such as `multiSelect`, `constant`, `datePicker` and `filePicker`.
-
-### Conditional Logic
-
-Fields can have conditions that determine when they're visible:
-
-```typescript
-// Show field only when gameId is 'chess'
-conditions: {
-  field: 'gameId',
-  operator: 'equals',
-  value: 'chess'
-}
-
-// Complex conditions
-conditions: {
-  all: [
-    { field: 'gameId', operator: 'equals', value: 'chess' },
-    { field: 'playerCount', operator: 'greaterThan', value: 2 }
-  ]
-}
-```
-
-## API Reference
-
-### generateForm(models)
-
-Generates a form schema from model definitions.
-
-**Parameters:**
-- `models`: Array of ModelGroup objects
-
-**Returns:** `GeneratedFormSchema`
-```typescript
-{
-  order: string[];  // Field display order
-  fields: {
-    [key: string]: FormField[];  // Fields grouped by key
-  }
-}
-```
-
-### validateFormSubmission(submission, models, exemptFields?, additionalContext?)
-
-Validates and auto-corrects form submissions.
-
-**Parameters:**
-- `submission`: Form data to validate
-- `models`: Same model definitions used for generation
-- `exemptFields`: Optional array of field keys to skip validation
-- `additionalContext`: Additional data for condition evaluation
-
-**Returns:** `ValidationResult`
-```typescript
-{
-  original: FormSubmissionData;  // Original submission
-  updated: FormSubmissionData;   // Corrected submission
-  changed: boolean;              // Whether corrections were made
-  errors?: ValidationError[];    // Validation errors
-}
-```
-
-## Validation Behavior
-
-The validation system automatically handles several scenarios:
-
-### Auto-Selection
-- **Model selection**: A missing model key is set to the group's first record
-- **Single Option**: When a value is missing or invalid and exactly one option is visible, that option is selected
-- **Default Values**: A missing field takes its `defaultValue` (or the value of `defaultOptionId`)
-
-### Error Handling
-- **Hidden or unknown fields**: Removes values for keys that are not in the schema or whose conditions are not met, without an error
-- **Invalid Values**: An invalid value is removed silently when no option is visible, replaced when one is, and removed with an error (carrying `expectedValue`) when several are
-- **Options whose conditions fail**: A value whose option is no longer allowed is swapped for an allowed option where possible, otherwise it is reported
-- **Invalid model id**: Reported as an error
-- **Configuration error**: Reported when more than one definition for a key matches the current context
-
-### Conditional Fields
-- Fields are validated only when their conditions are met
-- The condition context is `additionalContext`, then the submitted values, then `<key>Model` for each model group (the selected record object)
-- `updated` keeps only schema keys, model keys and `exemptFields`
-
-## Advanced Usage
-
-### Array Fields
-
-Field keys may use dotted array notation. The key is kept as a literal string, so the submission holds `{ 'tournaments.0.format': ... }`, not a nested array:
-
-```typescript
-{
-  key: 'tournaments.0.format',
-  formElement: {
-    label: 'Tournament Format',
-    // ...
-  }
-}
-```
-
-### Custom Context
-
-Provide additional context for condition evaluation:
-
-```typescript
-const result = validateFormSubmission(
-  submission,
-  models,
-  ['customField'],  // Exempt fields
-  { userRole: 'admin' }  // Additional context
-);
-```
-
-### Model Context Access
-
-In conditions, you can access the selected record of each model group as `<key>Model`. For a group with `key: 'gameId'`, that is `gameIdModel`:
-
-```typescript
-// Access model properties in conditions
-conditions: {
-  field: 'gameIdModel.maxPlayers',
-  operator: 'greaterThan',
-  value: 4
-}
-```
-
-## Examples
-
-### Multi-Step Form
-
-```typescript
-const models = [
+// 1. Disallowed option is replaced with the first visible option; hidden and unknown keys are stripped
+const chessResult = validateFormSubmission(
   {
-    label: 'Product Category',
-    key: 'categoryId',
-    records: [/* categories */]
+    gameId: 'chess',
+    rated: true,
+    timeControl: 'classical', // requires rated === true AND role === 'host'
+    rebuyAllowed: true,       // belongs to poker, not chess
+    staleField: 'drop',       // not in schema
   },
+  [games],
+  [],
+  { role: 'player' },         // additionalContext: merged beneath submission values for condition checks
+);
+// chessResult.changed -> true
+// chessResult.errors -> undefined
+// chessResult.updated -> { gameId: 'chess', rated: true, timeControl: 'blitz' }
+
+// 2. Model context (<key>Model), defaults, exempt fields, and multi-option errors
+const pokerResult = validateFormSubmission(
   {
-    label: 'Product',
-    key: 'productId',
-    records: [/* products with category-specific fields */]
-  }
-];
-
-const schema = generateForm(models);
-// Fields will automatically show/hide based on selected category
+    gameId: 'poker',
+    variant: 'stud',          // not in ['holdem', 'omaha']
+    note: 'final table',
+  },
+  [games],
+  ['note'],                   // exemptFields: skip validation and keep in updated
+);
+// pokerResult.changed -> true
+// pokerResult.updated -> { gameId: 'poker', tableSeats: 6, note: 'final table' }
+// pokerResult.errors -> [{
+//   field: 'variant',
+//   message: 'Invalid value for field "Poker Variant"',
+//   value: 'stud',
+//   expectedValue: ['holdem', 'omaha'],
+// }]
 ```
 
-### Dynamic Configuration
+- **Output keys:** `updated` retains only schema keys, model keys (unwrapping any `{ id }` object back to its string ID), and `exemptFields`.
+- **Option handling and defaults:** When a submitted value is not in `field.options`, zero visible options removes the key silently, one visible option auto-selects it, and two or more visible options removes the key and reports an error with `expectedValue`. When a submitted option exists but its `conditions` fail, the validator substitutes the first visible option or reports an error if none qualify. Missing visible fields receive `defaultValue` or their sole visible option.
+- **Model keys and errors:** A missing model key defaults to the first record's `id` (applied after element checks on that call). Invalid model IDs and keys where multiple field definitions match simultaneously return entries in `result.errors`.
 
-```typescript
-const activityTemplates: ModelGroup = {
-  label: 'Activity Template',
-  key: 'templateId',
-  records: templates.map(template => ({
-    ...template,
-    elements: template.configFields.map(field => ({
-      key: `config.${field.name}`,
-      formElement: field
-    }))
-  }))
-};
+## Render in React
+
+Import the React renderer from `@inixiative/conditional-form/react`. `DynamicForm` passes the schema, values, condition context (including `<key>Model` when `models` is provided), and component map to `DynamicForm.Models` and `DynamicForm.Options`.
+
+```tsx
+import { useState, type InputHTMLAttributes } from 'react';
+import { type FormSubmissionData } from '@inixiative/conditional-form';
+import { DynamicForm } from '@inixiative/conditional-form/react';
+
+// mark generated selector options visible before rendering
+schema.fields.gameId[0].options?.forEach((option) => { option.conditions = true; });
+
+const modelGroups = [games];
+const hostContext = { role: 'host' };
+
+const MatchInput = (props: InputHTMLAttributes<HTMLInputElement>) => (
+  <input {...props} className="match-input" />
+);
+
+export function MatchForm() {
+  const [values, setValues] = useState<FormSubmissionData>({ gameId: 'chess', rated: true });
+
+  return (
+    <DynamicForm
+      schema={schema}
+      models={modelGroups}
+      values={values}
+      onChange={setValues}
+      context={hostContext}
+      components={{ Input: MatchInput }} // used by Poker's Table Seats number input
+    >
+      <DynamicForm.Models />
+      <DynamicForm.Options />
+    </DynamicForm>
+  );
+}
 ```
+
+- **Compound sections:** `DynamicForm.Models` renders fields where `isModel` is `true`; `DynamicForm.Options` renders every remaining field in `schema.order` (placing any custom `children` above schema fields).
+- **Condition evaluation and cleanup:** `useFieldState` re-checks field and option conditions whenever the form context changes. When a field becomes hidden, the per-field component `FieldRenderer` removes its key from `values`; when it becomes visible without a value, `FieldRenderer` applies `defaultValue`.
+- **Component overrides:** Passing `components` merges over `defaultShadcnComponents` (`Input`, `Textarea`, `Label`, `FormItem`, `FormMessage`, `FormDescription`, `Select`, `SelectContent`, `SelectItem`, `SelectTrigger`, `SelectValue`, `RadioGroup`, `RadioGroupItem`, `Checkbox`, `Switch`, `Slider`). The built-in defaults render plain HTML inputs with shadcn class names.
+- **Supported visualizations:** The visualization switch `VisualizationField` renders `text`, `email`, `url`, `tel`, `password`, `textarea`, `number`, `select` (`selectSingle`), `selectMulti`, `radio`, `checkbox` (single toggle or option group), `switch`, `date`, `time` (renders date-and-time), `datetime`, `slider` (`range`), `color`, and `hidden`. Any other string logs a warning and falls back to a text input.
+
+### Headless state with `useDynamicForm`
+
+Call `useDynamicForm({ schema, initialValues?, context?, models?, onChange? })` when you want form state and condition helpers without `DynamicForm`. It returns `{ values, setValue, setValues, getFieldDependencies, isFieldVisible, getVisibleOptions, reset }`:
+
+```tsx
+import { useDynamicForm } from '@inixiative/conditional-form/react';
+
+export function HeadlessControls() {
+  const { values, setValue, setValues, getFieldDependencies, isFieldVisible, getVisibleOptions, reset } =
+    useDynamicForm({
+      schema,
+      models: modelGroups,
+      initialValues: { gameId: 'poker' },
+      context: hostContext,
+    });
+
+  // isFieldVisible('rebuyAllowed') -> false until values.variant === 'holdem'
+  // getVisibleOptions('variant').map((option) => option.value) -> ['holdem', 'omaha']
+  // [...getFieldDependencies('rebuyAllowed')] -> ['variant', 'gameId']
+  return (
+    <div>
+      <button type="button" onClick={() => setValue('variant', 'holdem')}>Hold'em</button>
+      <button type="button" onClick={() => setValues({ gameId: 'chess', rated: true })}>Chess</button>
+      <button type="button" onClick={reset}>Reset</button>
+      <span>{values.gameId}: {getVisibleOptions('variant').length} variants, {getFieldDependencies('rebuyAllowed').size} deps, rebuy={String(isFieldVisible('rebuyAllowed'))}</span>
+    </div>
+  );
+}
+```
+
+## Exports
+
+### `@inixiative/conditional-form`
+
+The root entry exports core schema and validation functions, model and schema types, and re-exports everything from `@inixiative/conditional-form/react`.
+
+| Export | Kind | Description |
+| --- | --- | --- |
+| `generateForm` | Function | Builds a `GeneratedFormSchema` (`order` and `fields`) from `ModelGroup[]`. |
+| `validateFormSubmission` | Function | Validates, cleans, and auto-fills a submission against `ModelGroup[]`. |
+| `ModelGroup`, `ModelWithElements`, `ResourceFormElementWithElement`, `FormGeneratorInput` | Types | Input model group and record-element wrapper types. |
+| `FormElement`, `FormElementOption`, `ResourceFormElement`, `FormElementVisualizationType` | Types | Element and option interfaces matching the reference Prisma models in [db/prisma/](https://github.com/inixiative/conditional-form/tree/main/db/prisma). |
+| `GeneratedFormSchema`, `FormField`, `FormFieldOption`, `FormSubmissionData` | Types | Output schema and submission record types. |
+| `ValidationResult`, `ValidationError` | Types | Return shape and error entries from `validateFormSubmission`. |
+
+### `@inixiative/conditional-form/react`
+
+| Export | Kind | Description |
+| --- | --- | --- |
+| `DynamicForm` | Component | Form context provider with `DynamicForm.Models` and `DynamicForm.Options`. |
+| `FieldRenderer`, `VisualizationField` | Components | Per-field condition evaluator and visualization switch component. |
+| `TextField`, `TextareaField`, `NumberField`, `SelectField`, `RadioField`, `CheckboxField`, `SwitchField`, `DateField`, `SliderField`, `ColorField`, `HiddenField` | Components | Individual visualization widgets (each with a `*Props` type; `SelectField`, `RadioField`, and `CheckboxField` also export `SelectOption`, `RadioOption`, and `CheckboxOption`). |
+| `useDynamicForm`, `useFieldState` | Hooks | Form state hook and field visibility/options hook. |
+| `extractDependencies`, `getDependencyValues` | Functions | Extracts referenced field paths from `@inixiative/json-rules` conditions and reads their values. |
+| `defaultShadcnComponents`, `VISUALIZATION_COMPONENTS` | Objects | Default widget map, and a lookup from visualization key to component name string (for example `time: 'DateField'`). |
+| `sampleModels`, `sampleFormSchema`, `sampleFormValues` | Data | Built-in game and template fixture data. |
+
+## Known limits in v0.1.0
+
+- **Option-only validation:** `validateFormSubmission` checks model IDs and discrete `options` membership; it does not enforce `config` properties (`required`, `min`, `max`, `rows`) on free-form fields.
+- **`FormElementVisualizationType` has no runtime value:** The source exports it with `export type *`, so `dist/index.js` has no such export, but the published `.d.ts` still declares it as an enum. Importing `FormElementVisualizationType.switch` typechecks and then fails at runtime; write string literals such as `'switch'`.
+- **Dotted keys and defaults:** A dotted key stays literal only when the submission already contains it. When `validateFormSubmission` fills a default for a missing dotted key, lodash `set` writes it as a nested path instead of a top-level literal key.
+- **Visualization enum gaps:** `FormElementVisualizationType` declares `constant`, `multiSelect`, `buttonGroup`, `multiButtonGroup`, `datePicker`, `timePicker`, `dateTimePicker`, `colorPicker`, `filePicker`, and `custom`, none of which `VisualizationField` handles (they warn and render as text inputs).
+- **Database metadata on typed models:** Typing a group as `ModelGroup<MyRecord>` requires every Prisma column from `src/types/models.ts` (including a required `options` array) and an enum cast on `visualization`; omit the type argument (`ModelGroup`, which defaults records to `any`), as in the snippets above.
+- **Outdated React interface exports:** `ComponentProps`, `DynamicFormProps`, `FieldRendererProps`, and `UseDynamicFormReturn` are exported from both entry points, but come from `src/react/types.ts` rather than the component files: `DynamicFormProps` omits `context` and declares an unused `onSubmit`; `FieldRendererProps` expects `field`, `value`, and a per-value `onChange` instead of `fields`, `values`, and `context`, and types `components` as the narrower optional `ComponentProps`; and `UseDynamicFormReturn` declares `errors`, `handleSubmit`, and `visibleFields`, which `useDynamicForm` does not return. Use `React.ComponentProps<typeof DynamicForm>` or `ReturnType<typeof useDynamicForm>` instead.
+- **Cross-field dependency extraction:** `extractDependencies` checks `value` strings starting with `$.`, which `@inixiative/json-rules` compares literally; it does not walk `@inixiative/json-rules` cross-field `path` references (for example `path: 'rated'`).
+
+## Footprint
+
+`v0.1.0` ships 3,282 lines (90.1 KB) of TypeScript and TSX across 36 files in `src/`, a 62.6 KB unminified ESM root bundle (`dist/index.js`), and a 53.4 KB React bundle (`dist/react.js`). The repository also has 977 lines (31.0 KB) of tests across 2 files (25 tests, 138 `expect()` calls), which are not published.
+
+## Documentation
+
+- [Visualization config reference (`docs/visualizations/README.md`)](./docs/visualizations/README.md): supported `visualization` keys and per-type `config` properties (`text`, `textarea`, `number`, `slider`).
+- [React testing guide (`TESTING.md`)](./TESTING.md): Vite demo app setup (`test-react-app/`), Next.js/Vite notes, and common renderer issues.
 
 ## License
 

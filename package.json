@@ -39,7 +39,9 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "docs/visualizations",
+    "TESTING.md"
   ],
   "scripts": {
     "build": "tsup",
