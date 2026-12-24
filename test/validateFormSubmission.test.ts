@@ -212,6 +212,36 @@ describe('validateFormSubmission', () => {
     expect(result.updated['customer.email']).toBe('john@example.com');
   });
 
+  test.each(['order.product', 'order[product]'])('keeps the model key %s and its fields flat', (key) => {
+    const products: ModelGroup = {
+      label: 'Product',
+      key,
+      records: [
+        {
+          id: 'prod-1',
+          type: 'physical',
+          elements: [
+            {
+              key: 'order.note',
+              formElement: {
+                id: 'note',
+                label: 'Note',
+                visualization: 'text',
+                defaultValue: 'none',
+                conditions: { field: `["${key}Model"].type`, operator: 'equals', value: 'physical' }
+              }
+            }
+          ]
+        }
+      ]
+    };
+
+    const result = validateFormSubmission({ [key]: 'prod-1' }, [products]);
+
+    expect(result.updated).toEqual({ [key]: 'prod-1', 'order.note': 'none' });
+    expect(validateFormSubmission({}, [products]).updated).toEqual({ [key]: 'prod-1' });
+  });
+
   test('handles model references within array structures', () => {
     // Define formats as a model group
     const formats: ModelGroup = {

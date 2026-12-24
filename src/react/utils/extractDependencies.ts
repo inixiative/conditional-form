@@ -1,3 +1,5 @@
+import { readOwnPath } from '@inixiative/json-rules';
+
 /**
  * Recursively extracts field dependencies from condition objects
  * Used for memoization - fields only re-render when their dependencies change
@@ -60,15 +62,5 @@ export function getDependencyValues(
   dependencies: Set<string>, 
   values: Record<string, any>
 ): any[] {
-  return Array.from(dependencies).map(dep => {
-    // Handle nested paths like 'user.profile.name'
-    const keys = dep.split('.');
-    let value = values;
-    
-    for (const key of keys) {
-      value = value?.[key];
-    }
-    
-    return value;
-  });
+  return Array.from(dependencies).map(dep => readOwnPath(values, dep));
 }
