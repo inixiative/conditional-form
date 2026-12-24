@@ -296,7 +296,7 @@ The root entry exports core schema and validation functions, model and schema ty
 
 ## Footprint
 
-`v0.2.0` ships 3,238 lines (90.2 KB) of TypeScript and TSX across 36 files in `src/`, a 61.2 KB unminified ESM root bundle (`dist/index.js`), and a 52.0 KB React bundle (`dist/react.js`). The repository also has 1,005 lines (31.9 KB) of tests across 2 files (26 tests, 140 `expect()` calls), which are not published.
+`v0.2.0` ships 3,274 lines (90.2 KB) of TypeScript and TSX across 36 files in `src/`, a 61.2 KB unminified ESM root bundle (`dist/index.js`), and a 52.0 KB React bundle (`dist/react.js`). The repository also has 1,007 lines (31.9 KB) of tests across 2 files (26 tests, 140 `expect()` calls), which are not published.
 
 ## Documentation
 
