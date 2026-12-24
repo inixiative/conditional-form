@@ -7,7 +7,7 @@ export const groupFieldsByKey = <Model = any, TResource extends string = string>
   const fieldsByKey: Record<string, FormElement[]> = {};
   const elementToModels: Record<string, string[]> = {};
   // A rule reads `a.b` as `b` inside `a`; brackets name one key.
-  const modelField = modelKey.includes('.') ? `["${modelKey}"]` : modelKey;
+  const modelField = /[.[\]]/.test(modelKey) ? `["${modelKey}"]` : modelKey;
   
   for (const model of records) {
     for (const element of model.elements ?? []) {

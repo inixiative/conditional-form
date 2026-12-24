@@ -6,7 +6,7 @@ export default defineConfig({
     react: 'src/react/index.ts',
   },
   format: ['cjs', 'esm'],
-  dts: true,
+  dts: { compilerOptions: { ignoreDeprecations: '6.0' } },
   clean: true,
   external: ['react', 'react-dom'],
   sourcemap: true,

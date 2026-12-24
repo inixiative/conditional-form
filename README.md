@@ -20,7 +20,7 @@ bun add @inixiative/conditional-form
 npm install @inixiative/conditional-form
 ```
 
-`@inixiative/json-rules` (`^4.15.6`), `@inixiative/globals` (`^0.1.0`) and `es-toolkit` (`^1.54.0`) install automatically as runtime dependencies. `react` (`^19.1.0`), `react-dom` (`^19.1.0`), and `typescript` (`^5.8.3`) are peer dependencies.
+`@inixiative/json-rules` (`^4.15.6`), `@inixiative/globals` (`^0.1.0`) and `es-toolkit` (`^1.54.0`) install automatically as runtime dependencies. `react` (`^19.1.0`), `react-dom` (`^19.1.0`), and `typescript` (`>=6.0.0`) are peer dependencies.
 
 ## Generate a form schema from models
 
@@ -129,7 +129,7 @@ const schema = generateForm([games]);
 // }
 ```
 
-- **`conditions` is a `@inixiative/json-rules` rule:** `{ field, operator, value }` compares one path in the context (operators such as `equals` and `greaterThan`); `all` and `any` wrap a list of rules as AND / OR; `true` always holds. A dot reads into an object, so write a field whose own key is `a.b` as `["a.b"]`. Numbers compare with numbers: the text `'10'` is not `greaterThan` `5`.
+- **`conditions` is a `@inixiative/json-rules` rule:** `{ field, operator, value }` compares one path in the context (operators such as `equals` and `greaterThan`); `all` and `any` wrap a list of rules as AND / OR; `true` always holds. A dot or a bracket reads into an object, so write a field whose own key is `a.b` as `["a.b"]`. Numbers compare with numbers: the text `'10'` is not `greaterThan` `5`.
 - **Selector fields come first:** Each `ModelGroup` emits a field at `modelGroup.key` with `isModel: true`, `conditions: true`, and `defaultValue` set to the first record's `id`. Option labels resolve in order: `record.label || record.name || record.title || String(record)`. Its generated options carry `conditions: undefined`. Validation skips model keys so it does not throw, while rendering hides any option whose `conditions` is `undefined` until set to `true`.
 - **Condition scoping:** Every element's `conditions` is combined with `{ field: modelGroup.key, operator: 'equals', value: record.id }`. Records in one group sharing the same `formElement.id` merge into one `{ any: [...] }` condition; distinct IDs under the same `key` stay as separate entries in `schema.fields[key]`.
 - **Condition context (`<key>Model` and `role`):** Conditions evaluate against a merged context: caller-supplied context first (here `role`, a value your app supplies alongside the submission; it is not a form field), then current submission values, then `<key>Model` (each group's selected record object, so `gameIdModel.maxPlayers` reads Poker's `maxPlayers: 9`).
@@ -296,7 +296,7 @@ The root entry exports core schema and validation functions, model and schema ty
 
 ## Footprint
 
-`v0.2.0` ships 3,274 lines (90.2 KB) of TypeScript and TSX across 36 files in `src/`, a 61.2 KB unminified ESM root bundle (`dist/index.js`), and a 52.0 KB React bundle (`dist/react.js`). The repository also has 1,007 lines (31.9 KB) of tests across 2 files (26 tests, 140 `expect()` calls), which are not published.
+`v0.2.0` ships 3,274 lines (90.2 KB) of TypeScript and TSX across 36 files in `src/`, a 61.2 KB unminified ESM root bundle (`dist/index.js`), and a 52.0 KB React bundle (`dist/react.js`). The repository also has 1,007 lines (31.9 KB) of tests across 2 files (27 tests, 142 `expect()` calls), which are not published.
 
 ## Documentation
 

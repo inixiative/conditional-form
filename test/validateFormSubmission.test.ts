@@ -212,10 +212,10 @@ describe('validateFormSubmission', () => {
     expect(result.updated['customer.email']).toBe('john@example.com');
   });
 
-  test('keeps a dotted model key and its fields flat', () => {
+  test.each(['order.product', 'order[product]'])('keeps the model key %s and its fields flat', (key) => {
     const products: ModelGroup = {
       label: 'Product',
-      key: 'order.product',
+      key,
       records: [
         {
           id: 'prod-1',
@@ -228,7 +228,7 @@ describe('validateFormSubmission', () => {
                 label: 'Note',
                 visualization: 'text',
                 defaultValue: 'none',
-                conditions: { field: '["order.productModel"].type', operator: 'equals', value: 'physical' }
+                conditions: { field: `["${key}Model"].type`, operator: 'equals', value: 'physical' }
               }
             }
           ]
@@ -236,10 +236,10 @@ describe('validateFormSubmission', () => {
       ]
     };
 
-    const result = validateFormSubmission({ 'order.product': 'prod-1' }, [products]);
+    const result = validateFormSubmission({ [key]: 'prod-1' }, [products]);
 
-    expect(result.updated).toEqual({ 'order.product': 'prod-1', 'order.note': 'none' });
-    expect(validateFormSubmission({}, [products]).updated).toEqual({ 'order.product': 'prod-1' });
+    expect(result.updated).toEqual({ [key]: 'prod-1', 'order.note': 'none' });
+    expect(validateFormSubmission({}, [products]).updated).toEqual({ [key]: 'prod-1' });
   });
 
   test('handles model references within array structures', () => {
