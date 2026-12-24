@@ -212,6 +212,36 @@ describe('validateFormSubmission', () => {
     expect(result.updated['customer.email']).toBe('john@example.com');
   });
 
+  test('keeps a dotted model key and its fields flat', () => {
+    const products: ModelGroup = {
+      label: 'Product',
+      key: 'order.product',
+      records: [
+        {
+          id: 'prod-1',
+          type: 'physical',
+          elements: [
+            {
+              key: 'order.note',
+              formElement: {
+                id: 'note',
+                label: 'Note',
+                visualization: 'text',
+                defaultValue: 'none',
+                conditions: { field: '["order.productModel"].type', operator: 'equals', value: 'physical' }
+              }
+            }
+          ]
+        }
+      ]
+    };
+
+    const result = validateFormSubmission({ 'order.product': 'prod-1' }, [products]);
+
+    expect(result.updated).toEqual({ 'order.product': 'prod-1', 'order.note': 'none' });
+    expect(validateFormSubmission({}, [products]).updated).toEqual({ 'order.product': 'prod-1' });
+  });
+
   test('handles model references within array structures', () => {
     // Define formats as a model group
     const formats: ModelGroup = {

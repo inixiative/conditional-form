@@ -1,5 +1,5 @@
 import React from 'react';
-import { isEqual } from 'lodash';
+import { isEqualValue } from '@inixiative/json-rules';
 
 export interface CheckboxOption {
   value: any;
@@ -84,7 +84,7 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
       onChange([...selectedValues, optionValue]);
     } else {
       // For object values, we need to use deep equality
-      onChange(selectedValues.filter(v => !isEqual(v, optionValue)));
+      onChange(selectedValues.filter(v => !isEqualValue(v, optionValue)));
     }
   };
 
@@ -101,7 +101,7 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
         {options?.map((option) => (
           <div key={JSON.stringify(option.value)} className="flex items-center space-x-2">
             <Checkbox
-              checked={selectedValues.some(v => isEqual(v, option.value))}
+              checked={selectedValues.some(v => isEqualValue(v, option.value))}
               onCheckedChange={(checked: boolean) => handleOptionChange(option.value, checked)}
               disabled={option.disabled || disabled}
               id={JSON.stringify(option.value)}

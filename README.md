@@ -20,7 +20,7 @@ bun add @inixiative/conditional-form
 npm install @inixiative/conditional-form
 ```
 
-`@inixiative/json-rules` (`^1.0.2`) and `lodash` (`^4.17.21`) install automatically as runtime dependencies (in `v0.1.0`, `@types/lodash` `^4.17.20` is also listed in `dependencies`). `react` (`^19.1.0`), `react-dom` (`^19.1.0`), and `typescript` (`^5.8.3`) are peer dependencies.
+`@inixiative/json-rules` (`^4.15.6`), `@inixiative/globals` (`^0.1.0`) and `es-toolkit` (`^1.54.0`) install automatically as runtime dependencies. `react` (`^19.1.0`), `react-dom` (`^19.1.0`), and `typescript` (`^5.8.3`) are peer dependencies.
 
 ## Generate a form schema from models
 
@@ -129,7 +129,7 @@ const schema = generateForm([games]);
 // }
 ```
 
-- **`conditions` is a `@inixiative/json-rules` rule:** `{ field, operator, value }` compares one path in the context (operators such as `equals` and `greaterThan`); `all` and `any` wrap a list of rules as AND / OR; `true` always holds.
+- **`conditions` is a `@inixiative/json-rules` rule:** `{ field, operator, value }` compares one path in the context (operators such as `equals` and `greaterThan`); `all` and `any` wrap a list of rules as AND / OR; `true` always holds. A dot reads into an object, so write a field whose own key is `a.b` as `["a.b"]`. Numbers compare with numbers: the text `'10'` is not `greaterThan` `5`.
 - **Selector fields come first:** Each `ModelGroup` emits a field at `modelGroup.key` with `isModel: true`, `conditions: true`, and `defaultValue` set to the first record's `id`. Option labels resolve in order: `record.label || record.name || record.title || String(record)`. Its generated options carry `conditions: undefined`. Validation skips model keys so it does not throw, while rendering hides any option whose `conditions` is `undefined` until set to `true`.
 - **Condition scoping:** Every element's `conditions` is combined with `{ field: modelGroup.key, operator: 'equals', value: record.id }`. Records in one group sharing the same `formElement.id` merge into one `{ any: [...] }` condition; distinct IDs under the same `key` stay as separate entries in `schema.fields[key]`.
 - **Condition context (`<key>Model` and `role`):** Conditions evaluate against a merged context: caller-supplied context first (here `role`, a value your app supplies alongside the submission; it is not a form field), then current submission values, then `<key>Model` (each group's selected record object, so `gameIdModel.maxPlayers` reads Poker's `maxPlayers: 9`).
@@ -285,11 +285,10 @@ The root entry exports core schema and validation functions, model and schema ty
 | `defaultShadcnComponents`, `VISUALIZATION_COMPONENTS` | Objects | Default widget map, and a lookup from visualization key to component name string (for example `time: 'DateField'`). |
 | `sampleModels`, `sampleFormSchema`, `sampleFormValues` | Data | Built-in game and template fixture data. |
 
-## Known limits in v0.1.0
+## Known limits in v0.2.0
 
 - **Option-only validation:** `validateFormSubmission` checks model IDs and discrete `options` membership; it does not enforce `config` properties (`required`, `min`, `max`, `rows`) on free-form fields.
 - **`FormElementVisualizationType` has no runtime value:** The source exports it with `export type *`, so `dist/index.js` has no such export, but the published `.d.ts` still declares it as an enum. Importing `FormElementVisualizationType.switch` typechecks and then fails at runtime; write string literals such as `'switch'`.
-- **Dotted keys and defaults:** A dotted key stays literal only when the submission already contains it. When `validateFormSubmission` fills a default for a missing dotted key, lodash `set` writes it as a nested path instead of a top-level literal key.
 - **Visualization enum gaps:** `FormElementVisualizationType` declares `constant`, `multiSelect`, `buttonGroup`, `multiButtonGroup`, `datePicker`, `timePicker`, `dateTimePicker`, `colorPicker`, `filePicker`, and `custom`, none of which `VisualizationField` handles (they warn and render as text inputs).
 - **Database metadata on typed models:** Typing a group as `ModelGroup<MyRecord>` requires every Prisma column from `src/types/models.ts` (including a required `options` array) and an enum cast on `visualization`; omit the type argument (`ModelGroup`, which defaults records to `any`), as in the snippets above.
 - **Outdated React interface exports:** `ComponentProps`, `DynamicFormProps`, `FieldRendererProps`, and `UseDynamicFormReturn` are exported from both entry points, but come from `src/react/types.ts` rather than the component files: `DynamicFormProps` omits `context` and declares an unused `onSubmit`; `FieldRendererProps` expects `field`, `value`, and a per-value `onChange` instead of `fields`, `values`, and `context`, and types `components` as the narrower optional `ComponentProps`; and `UseDynamicFormReturn` declares `errors`, `handleSubmit`, and `visibleFields`, which `useDynamicForm` does not return. Use `React.ComponentProps<typeof DynamicForm>` or `ReturnType<typeof useDynamicForm>` instead.
@@ -297,7 +296,7 @@ The root entry exports core schema and validation functions, model and schema ty
 
 ## Footprint
 
-`v0.1.0` ships 3,282 lines (90.1 KB) of TypeScript and TSX across 36 files in `src/`, a 62.6 KB unminified ESM root bundle (`dist/index.js`), and a 53.4 KB React bundle (`dist/react.js`). The repository also has 977 lines (31.0 KB) of tests across 2 files (25 tests, 138 `expect()` calls), which are not published.
+`v0.2.0` ships 3,238 lines (90.2 KB) of TypeScript and TSX across 36 files in `src/`, a 61.2 KB unminified ESM root bundle (`dist/index.js`), and a 52.0 KB React bundle (`dist/react.js`). The repository also has 1,005 lines (31.9 KB) of tests across 2 files (26 tests, 140 `expect()` calls), which are not published.
 
 ## Documentation
 

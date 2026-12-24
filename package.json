@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/conditional-form",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Dynamic form generation with conditional logic",
   "author": "Inixiative",
   "license": "MIT",
@@ -61,8 +61,8 @@
     "react-dom": "^19.1.0"
   },
   "dependencies": {
-    "@inixiative/json-rules": "^1.0.2",
-    "@types/lodash": "^4.17.20",
-    "lodash": "^4.17.21"
+    "@inixiative/globals": "^0.1.0",
+    "@inixiative/json-rules": "^4.15.6",
+    "es-toolkit": "^1.54.0"
   }
 }

@@ -1,4 +1,3 @@
-import { forEach } from 'lodash';
 import type { ModelGroup, GeneratedFormSchema, FormField } from '../types';
 import { groupFieldsByKey } from './groupFieldsByKey';
 
@@ -11,12 +10,12 @@ export const createFormElementFields = <Model = any, TResource extends string = 
   
   const fieldsByKey = groupFieldsByKey(records, modelKey);
   
-  forEach(fieldsByKey, (formElements, fieldKey) => {
+  for (const [fieldKey, formElements] of Object.entries(fieldsByKey)) {
     order.add(fieldKey);
     
     fields[fieldKey] ??= [];
     
-    forEach(formElements, formElement => {
+    for (const formElement of formElements) {
       let defaultValue = formElement.defaultValue;
       
       if (formElement.defaultOptionId && formElement.options) {
@@ -40,6 +39,6 @@ export const createFormElementFields = <Model = any, TResource extends string = 
       };
       
       fields[fieldKey].push(field);
-    });
-  });
+    }
+  }
 };
