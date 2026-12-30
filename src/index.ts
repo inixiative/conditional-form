@@ -1,26 +1,22 @@
-export {
-  type CompileFormOptions,
-  compileForm,
-  FormDefinitionError,
-  type FormDefinitionIssue,
-} from './core/compileForm';
-export { formFieldMap } from './core/formFieldMap';
-export { resolveForm } from './core/resolveForm';
-export { type SettleContextOptions, settleContext } from './core/settleContext';
+export { type BuildFormOptions, buildForm } from './core/build/buildForm';
+export { type CheckDefinitionOptions, checkDefinition } from './core/build/checkDefinition';
+export { FormDefinitionError } from './core/build/FormDefinitionError';
+export { formFieldMap } from './core/build/formFieldMap';
+export type { FormContext, FormDefinition, FormDefinitionIssue } from './core/build/types';
+export { type DisplayFormOptions, displayForm } from './core/display/displayForm';
+export type {
+  DisplayedForm,
+  DisplayedQuestion,
+  FormDraft,
+  OfferedOption,
+  QuestionIssue,
+} from './core/display/types';
 export type {
   Answers,
   AnswerValue,
+  BuiltForm,
   ChoiceQuestion,
-  CompiledForm,
-  FormContext,
-  FormDefinition,
-  FormDraft,
   FormQuestion,
-  OfferedOption,
-  QuestionIssue,
   QuestionOption,
-  ResolvedForm,
-  ResolvedQuestion,
-  ResolveFormOptions,
   ScalarQuestion,
-} from './core/types';
+} from './core/shared/types';

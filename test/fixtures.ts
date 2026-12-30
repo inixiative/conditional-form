@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import type { ChoiceQuestion, FormQuestion, ResolvedForm } from '../src';
+import type { ChoiceQuestion, DisplayedForm, FormQuestion } from '../src';
 
 type Test = { operator: string; value?: unknown };
 
@@ -44,7 +44,7 @@ export const choice = (
 });
 
 export const questionIn = <Question extends { questionId: string }>(
-  form: ResolvedForm<Question>,
+  form: DisplayedForm<Question>,
   questionId: string,
 ): Question => {
   const question = form.questions.find((each) => each.questionId === questionId);

@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
-import type { Condition } from '@inixiative/json-rules';
-import { compileForm, type FormQuestion, resolveForm, settleContext } from '../src';
+import { type Condition, check } from '@inixiative/json-rules';
+import { buildForm, displayForm, type FormContext, type FormQuestion } from '../src';
 import { answered, answerIs, checkbox, choice, organizationIs, questionIn, text } from './fixtures';
 
-const resolve = (questions: FormQuestion[], draft: Record<string, unknown>, context = {}) =>
-  resolveForm({ form: compileForm({ id: 'form', questions }), draft, context });
+const display = (questions: FormQuestion[], draft: Record<string, unknown>, context = {}) =>
+  displayForm({ form: buildForm({ definition: { id: 'form', questions }, context }), draft });
 
-describe('resolveForm', () => {
+describe('displayForm', () => {
   test('keeps a hidden answer in the draft and out of what is sent', () => {
     const questions = [text('why', { showWhen: answerIs('leaving', true) }), checkbox('leaving')];
     const draft = Object.freeze({ leaving: false, why: 'moving' });
-    expect(resolve(questions, draft).answers).toEqual({ leaving: false });
-    expect(resolve(questions, { ...draft, leaving: true }).answers).toEqual({
+    expect(display(questions, draft).answers).toEqual({ leaving: false });
+    expect(display(questions, { ...draft, leaving: true }).answers).toEqual({
       leaving: true,
       why: 'moving',
     });
@@ -29,20 +29,20 @@ describe('resolveForm', () => {
   ];
 
   test('offers the options that apply', () => {
-    const form = resolve(shipping, { country: 'US', delivery: 'express' });
+    const form = display(shipping, { country: 'US', delivery: 'express' });
     expect(questionIn(form, 'delivery')).toMatchObject({ shown: true, value: 'express' });
     expect(form.answers).toEqual({ country: 'US', delivery: 'express' });
   });
 
   test('hides a single option, sends it, and lets later conditions read it', () => {
-    const form = resolve(shipping, { country: 'FR', delivery: 'express' });
+    const form = display(shipping, { country: 'FR', delivery: 'express' });
     expect(questionIn(form, 'delivery')).toMatchObject({ status: 'automatic', shown: false });
     expect(form.answers).toEqual({ country: 'FR', delivery: 'post' });
     expect(questionIn(form, 'note').shown).toBe(true);
   });
 
   test('sends nothing when no option is left, even if required', () => {
-    const form = resolve([{ ...delivery, requiredWhen: true }, text('country')], { country: 'JP' });
+    const form = display([{ ...delivery, requiredWhen: true }, text('country')], { country: 'JP' });
     expect(questionIn(form, 'delivery')).toMatchObject({ status: 'hidden', value: undefined });
     expect(form).toMatchObject({ answers: { country: 'JP' }, valid: true });
   });
@@ -56,21 +56,21 @@ describe('resolveForm', () => {
       ),
       checkbox('tall'),
     ];
-    const form = resolve(questions, { size: 'l', tall: false });
+    const form = display(questions, { size: 'l', tall: false });
     expect(form.answers).toEqual({ tall: false });
     expect(form.issues).toEqual([{ questionId: 'size', code: 'required' }]);
   });
 
   test('keeps showing a choose-several question with one option left', () => {
     const several = choice('extras', { gift: undefined }, { kind: 'multiChoice' });
-    expect(questionIn(resolve([several], {}), 'extras')).toMatchObject({ shown: true, value: [] });
-    expect(resolve([several], { extras: ['gift', 'gone'] }).answers).toEqual({ extras: ['gift'] });
+    expect(questionIn(display([several], {}), 'extras')).toMatchObject({ shown: true, value: [] });
+    expect(display([several], { extras: ['gift', 'gone'] }).answers).toEqual({ extras: ['gift'] });
   });
 
   test('reads a checkbox as true or false, and needs a tick when required', () => {
     const agree = checkbox('agree', { requiredWhen: true });
-    expect(resolve([agree], {})).toMatchObject({ answers: { agree: false }, valid: false });
-    expect(resolve([agree], { agree: true }).valid).toBe(true);
+    expect(display([agree], {})).toMatchObject({ answers: { agree: false }, valid: false });
+    expect(display([agree], { agree: true }).valid).toBe(true);
   });
 
   test('requires from the finished answers, both ways round', () => {
@@ -79,8 +79,8 @@ describe('resolveForm', () => {
       text('email', { requiredWhen: answered('phone', exists) }),
       text('phone', { requiredWhen: answered('email', exists) }),
     ];
-    expect(resolve(questions, {}).valid).toBe(true);
-    expect(resolve(questions, { email: 'a@b.c' }).issues).toEqual([
+    expect(display(questions, {}).valid).toBe(true);
+    expect(display(questions, { email: 'a@b.c' }).issues).toEqual([
       { questionId: 'phone', code: 'required' },
     ]);
   });
@@ -89,14 +89,14 @@ describe('resolveForm', () => {
     const showWhen = { field: 'actor:User.role', operator: 'equals', value: 'admin' } as Condition;
     const questions = [text('audit', { showWhen })];
     const draft = { audit: 'x', 'actor:User': { role: 'admin' } };
-    expect(resolve(questions, draft, { 'actor:User': { role: 'guest' } }).answers).toEqual({});
-    expect(resolve(questions, draft, { 'actor:User': { role: 'admin' } }).answers).toEqual({
+    expect(display(questions, draft, { 'actor:User': { role: 'guest' } }).answers).toEqual({});
+    expect(display(questions, draft, { 'actor:User': { role: 'admin' } }).answers).toEqual({
       audit: 'x',
     });
   });
 
   test('refuses an answer of the wrong type', () => {
-    const form = resolve([{ questionId: 'age', kind: 'number', label: 'Age' }], { age: '12' });
+    const form = display([{ questionId: 'age', kind: 'number', label: 'Age' }], { age: '12' });
     expect(form).toMatchObject({
       answers: {},
       issues: [{ questionId: 'age', code: 'invalidType' }],
@@ -110,18 +110,18 @@ describe('resolveForm', () => {
         { questionId: 'on', kind: 'date', label: 'On' },
         text('why', { showWhen: early }),
       ];
-      expect(resolve(questions, { on: date, why: 'x' })).toMatchObject({
+      expect(display(questions, { on: date, why: 'x' })).toMatchObject({
         answers: {},
         issues: [{ questionId: 'on', code: 'invalidType' }],
       });
-      expect(resolve(questions, { on: '2024-02-29', why: 'x' }).answers).toEqual({
+      expect(display(questions, { on: '2024-02-29', why: 'x' }).answers).toEqual({
         on: '2024-02-29',
         why: 'x',
       });
     });
 
   test('ignores what a draft inherits', () => {
-    expect(resolve([text('constructor'), text('toString')], {})).toMatchObject({
+    expect(display([text('constructor'), text('toString')], {})).toMatchObject({
       answers: {},
       valid: true,
     });
@@ -134,13 +134,10 @@ describe('resolveForm', () => {
         arrayOperator: 'any',
         condition: { field: questionPath, operator: 'equals', value: 'a' },
       } as Condition;
-      const form = compileForm({
-        id: 'form',
-        questionPath,
-        questions: [text('b', { showWhen }), text('a')],
-      });
-      expect(resolveForm({ form, draft: { a: 'x', b: 'y' } }).answers).toEqual({ a: 'x', b: 'y' });
-      expect(resolveForm({ form, draft: { b: 'y' } }).answers).toEqual({});
+      const questions = [text('b', { showWhen }), text('a')];
+      const form = buildForm({ definition: { id: 'form', questionPath, questions }, context: {} });
+      expect(displayForm({ form, draft: { a: 'x', b: 'y' } }).answers).toEqual({ a: 'x', b: 'y' });
+      expect(displayForm({ form, draft: { b: 'y' } }).answers).toEqual({});
     });
 });
 
@@ -149,8 +146,44 @@ const seeded = (seed: number) => () => {
   return seed / 4294967296;
 };
 
+/** The rules written out again, plainly, for questions that only read earlier ones. */
+const expected = (
+  questions: FormQuestion[],
+  draft: Record<string, unknown>,
+  context: FormContext,
+) => {
+  const rows: object[] = [];
+  const holds = (condition?: Condition) =>
+    condition === undefined || check(condition, { ...context, answers: rows }) === true;
+  const answers: Record<string, unknown> = {};
+  const shown: FormQuestion[] = [];
+  for (const question of questions) {
+    const { questionId, kind } = question;
+    if (!holds(question.showWhen)) continue;
+    const entered = draft[questionId];
+    let value: unknown = kind === 'boolean' ? entered === true : (entered ?? undefined);
+    if ('options' in question) {
+      const offered = question.options.filter((o) => holds(o.showWhen)).map((o) => o.optionId);
+      if (offered.length === 0) continue;
+      if (kind === 'multiChoice')
+        value = offered.filter((id) => (entered as string[]).includes(id));
+      else if (offered.length === 1) value = offered[0];
+      else if (!offered.includes(value as string)) value = undefined;
+      if (kind === 'multiChoice' || offered.length > 1) shown.push(question);
+    } else shown.push(question);
+    const values = Array.isArray(value) ? value : value === undefined ? [] : [value];
+    rows.push(...values.map((each) => ({ question: { id: questionId }, value: each })));
+    if (values.length > 0) answers[questionId] = value;
+  }
+  const missing = shown
+    .filter(({ requiredWhen }) => requiredWhen !== undefined && holds(requiredWhen))
+    .map(({ questionId }) => questionId)
+    .filter((questionId) => !answers[questionId]);
+  return { answers, missing };
+};
+
 describe('random forms', () => {
-  test('the page without the context, and the server from the answers alone, agree', () => {
+  test('match the rules written out plainly, and the server agrees from the answers alone', () => {
     for (let seed = 1; seed <= 400; seed++) {
       const random = seeded(seed);
       const pick = <T>(values: readonly T[]): T =>
@@ -202,15 +235,17 @@ describe('random forms', () => {
             ? ['a', 'b', 'c'].filter(() => random() < 0.5)
             : pick<unknown>(kind === 'boolean' ? [true, false, null] : ['a', 'b', 'c', null]);
 
-      const form = compileForm({ id: 'form', questions: questions.reverse() });
-      const server = resolveForm({ form, draft, context });
-      expect(resolveForm({ form, draft: server.answers, context })).toEqual(server);
+      const { answers, missing } = expected(questions, draft, context);
+      const definition = { id: 'form', questions: questions.toReversed() };
+      const form = buildForm({ definition, context });
+      expect(JSON.stringify(form)).not.toContain('Organization');
 
-      const settled = settleContext({ form, context });
-      expect(JSON.stringify(settled)).not.toContain('Organization');
-      const page = resolveForm({ form: settled, draft });
-      expect(page.answers).toEqual(server.answers);
-      expect(page.issues).toEqual(server.issues);
+      const page = displayForm({ form, draft });
+      expect(page.answers).toEqual(answers as never);
+      expect(page.issues.map(({ questionId }) => questionId).toSorted()).toEqual(
+        missing.toSorted(),
+      );
+      expect(displayForm({ form, draft: page.answers })).toEqual(page);
     }
   });
 });

@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { type Condition, createLens } from '@inixiative/json-rules';
-import { compileForm, FormDefinitionError, type FormQuestion, formFieldMap } from '../src';
+import { checkDefinition, FormDefinitionError, type FormQuestion, formFieldMap } from '../src';
 import { answered, answerIs, choice, text } from './fixtures';
 
 const problemsOf = (questions: FormQuestion[], options = {}) => {
   try {
-    compileForm({ id: 'form', questions }, options);
+    checkDefinition({ id: 'form', questions }, options);
   } catch (error) {
     if (error instanceof FormDefinitionError) return error.issues;
     throw error;
@@ -13,13 +13,13 @@ const problemsOf = (questions: FormQuestion[], options = {}) => {
   return [];
 };
 
-describe('compileForm', () => {
+describe('checkDefinition', () => {
   test('orders a question after the ones that decide it, wherever they are shown', () => {
-    const { evaluationOrder } = compileForm({
+    const order = checkDefinition({
       id: 'form',
       questions: [text('early', { showWhen: answerIs('late', 'yes') }), text('late')],
     });
-    expect(evaluationOrder).toEqual(['late', 'early']);
+    expect(order).toEqual(['late', 'early']);
   });
 
   test('refuses questions that decide each other, through an option too', () => {
@@ -107,9 +107,18 @@ describe('compileForm', () => {
   });
 
   test('refuses a question path that the answer would overwrite', () => {
-    expect(() => compileForm({ id: 'form', questions: [], questionPath: 'value.id' })).toThrow(
+    expect(() => checkDefinition({ id: 'form', questions: [], questionPath: 'value.id' })).toThrow(
       'questionPath starts at value',
     );
+  });
+
+  test('refuses one test that compares an answer with the context', () => {
+    const overLimit = answered('a', {
+      operator: 'greaterThan',
+      path: 'tenant:Organization.limit',
+    } as never);
+    const [issue] = problemsOf([text('a'), text('b', { showWhen: overLimit })]);
+    expect(issue?.message).toBe('b: compares an answer with the context in one test');
   });
 
   test('refuses an answer read by position', () => {
