@@ -5,7 +5,7 @@ import { type Start, starts } from './drafts';
 import { Question } from './Question';
 import { openForm, submitForm, type Tier } from './server';
 
-const TAMPERED = { levelId: 'regional', categoryId: 'league', 'configuration.rounds': 7 };
+const TAMPERED = { levelId: 'regional', categoryId: 'league', 'configuration.rounds': 'seven' };
 
 const Panel = ({ title, value }: { title: string; value: unknown }) => (
   <section>

@@ -1,4 +1,4 @@
-import type { OptionValue } from '../src';
+import { type OptionValue, pickOf } from '../src';
 import type { EditableQuestion } from '../src/react';
 import { RangeInputs } from './RangeInputs';
 
@@ -22,14 +22,14 @@ const Control = ({ question }: { question: EditableQuestion }) => {
           id={id}
           value={String(question.value ?? '')}
           onChange={(event) => {
-            const picked = options.find(({ value }) => String(value) === event.target.value);
-            picked ? set(picked.value) : clear();
+            const picked = options.find((each) => String(pickOf(each)) === event.target.value);
+            picked ? set(pickOf(picked)) : clear();
           }}
         >
           <option value="">Choose one</option>
-          {options.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
+          {options.map((option) => (
+            <option key={pickOf(option)} value={pickOf(option)}>
+              {option.label}
             </option>
           ))}
         </select>
@@ -38,14 +38,14 @@ const Control = ({ question }: { question: EditableQuestion }) => {
       const picked = (question.value ?? []) as readonly OptionValue[];
       return (
         <span id={id}>
-          {options.map(({ value, label }) => (
-            <label key={value}>
+          {options.map((option) => (
+            <label key={pickOf(option)}>
               <input
                 type="checkbox"
-                checked={picked.includes(value)}
-                onChange={() => 'toggle' in question && question.toggle(value)}
+                checked={picked.includes(pickOf(option))}
+                onChange={() => 'toggle' in question && question.toggle(pickOf(option))}
               />
-              {label}
+              {option.label}
             </label>
           ))}
         </span>

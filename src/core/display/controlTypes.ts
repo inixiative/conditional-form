@@ -18,7 +18,7 @@ type Controls<Value> = {
 };
 
 type ListControls = {
-  /** Adds or removes one value of this render's list. Change several at once with `set`. */
+  /** Adds or removes one pick (see `pickOf`) of this render's list. Change several at once with `set`. */
   toggle: (value: OptionValue) => void;
 };
 

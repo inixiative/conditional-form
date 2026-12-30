@@ -1,3 +1,4 @@
+import { pickOf } from '../shared/pickOf';
 import type { OptionValue } from '../shared/types';
 import type { DisplayedQuestion } from './types';
 
@@ -7,6 +8,6 @@ export const listWithheldPicks = (
   entered: unknown,
 ): OptionValue[] => {
   if (!options || !Array.isArray(entered)) return [];
-  const offered = new Set<unknown>(options.map(({ value }) => value));
-  return entered.filter((value) => !offered.has(value));
+  const offered = new Set<unknown>(options.map(pickOf));
+  return entered.filter((pick) => !offered.has(pick));
 };
