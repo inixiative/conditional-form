@@ -1,6 +1,5 @@
 export { composeForm } from './core/build/composeForm';
 export type {
-  ComposedForm,
   Form,
   FormOption,
   FormQuestion,
