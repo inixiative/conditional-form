@@ -13,7 +13,8 @@ export const validateModels = (models: unknown): void => {
     invariant(!other, `conditionalForm.models.${part} has no setting for ${other}`);
     for (const [column, path] of Object.entries(model?.columns ?? {})) {
       invariant(Object.hasOwn(known, column), `a ${part} has no column ${column} to name`);
-      invariant(path && typeof path === 'string', `${part}.${column} must name a column`);
+      const isName = path === undefined || (path && typeof path === 'string');
+      invariant(isName, `${part}.${column} must name a column`);
     }
     for (const [kind, names] of [
       ['type', model?.types],

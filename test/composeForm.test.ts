@@ -131,10 +131,16 @@ describe('composeForm', () => {
   });
 
   test('reads a list of options that mixes objects with text', () => {
-    const options = [{ value: 'a', label: 'A' }, 'B', { id: 0, label: 'None' }];
+    const options = [{ value: 'a', label: 'A' }, 'B', { id: 'none', label: 'None' }];
     expect(composeForm({ formQuestions: [{ question: { ...team, options } }] })).toEqual(
       composeFreeForm([{ ...team, options }]),
     );
+  });
+
+  test('reads what a Json column leaves out as absent', () => {
+    setModels({ question: { columns: { options: 'settings.choices' } } });
+    const [question] = composeForm({ formQuestions: [{ question: { ...team, settings: {} } }] });
+    expect(question).not.toHaveProperty('options');
   });
 
   test('keeps a condition that is false, on either side', () => {
@@ -222,6 +228,7 @@ describe('composeForm', () => {
 describe('conditionalForm.models', () => {
   test('takes a model that is left undefined', () => {
     expect(() => setModels({ question: undefined })).not.toThrow();
+    expect(() => setModels({ form: { columns: { formQuestions: undefined } } })).not.toThrow();
   });
 
   const refused: Record<string, [unknown, string]> = {

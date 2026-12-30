@@ -56,7 +56,7 @@ engineGlobals.set('conditionalForm.models', {
 });
 ```
 
-- **A column you name must be on the row**, even if it is empty, so a renamed one is noticed. An option may leave it out.
+- **A column you name must be on the row**, even if it is empty, so a renamed one is noticed. An option may leave it out, and so may a Json column a path goes into: check the spelling after the first dot, as a wrong one reads as empty.
 - **A dot** goes into a related row or a Json column.
 - **Options** can be rows, or a list on the question: objects, plain text or numbers.
 
@@ -92,7 +92,7 @@ const questions = composeFreeForm([
 ```
 
 - **`key`** is where the answer goes, such as `configuration.rounds`. Conditions read it by the same name.
-- **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that.
+- **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that, and it must be of the question's type: with text ids the question is a `String`, even when the values are numbers.
 - **`required`, `default` and `reask`** work here too.
 
 ## Let someone write their own
