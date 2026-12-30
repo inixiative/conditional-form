@@ -1,35 +1,47 @@
 import type { CheckOptions, Condition } from '@inixiative/json-rules';
-import { keyBy } from 'es-toolkit';
 import type { BuiltForm, FormQuestion } from '../shared/types';
 import { applyContextToTest } from './applyContextToTest';
 import { keepQuestion } from './keepQuestion';
 import { mapLeaves } from './mapLeaves';
+import { pickComparedContext } from './pickComparedContext';
 import type { FormContext } from './types';
 
-type ApplyContextOptions = { form: BuiltForm; context: FormContext; checkOptions?: CheckOptions };
+type ApplyContextOptions = Omit<BuiltForm, 'context'> & {
+  context: FormContext;
+  checkOptions?: CheckOptions;
+};
 
-export const applyContext = ({ form, context, checkOptions }: ApplyContextOptions): BuiltForm => {
-  const { questionPath } = form;
+export const applyContext = ({
+  id,
+  questions: asked,
+  evaluationOrder: order,
+  context,
+  checkOptions,
+}: ApplyContextOptions): BuiltForm => {
+  const questionsByKey = new Map(asked.map((question) => [question.key, question]));
   const ruledOut = new Set<string>();
   const apply = (condition: Condition) =>
     mapLeaves(condition, (test) =>
-      applyContextToTest({ test, context, ruledOut, questionPath, checkOptions }),
+      applyContextToTest({ test, context, ruledOut, questionsByKey, checkOptions }),
     );
 
-  const questionsById = keyBy(form.questions, ({ questionId }) => questionId);
-  const keptById = new Map<string, FormQuestion>();
-  for (const questionId of form.evaluationOrder) {
-    const question = keepQuestion(questionsById[questionId] as FormQuestion, apply);
-    if (question) keptById.set(questionId, question);
-    else ruledOut.add(questionId);
+  const keptByKey = new Map<string, FormQuestion>();
+  for (const key of order) {
+    const question = keepQuestion(questionsByKey.get(key) as FormQuestion, apply);
+    if (question) keptByKey.set(key, question);
+    else ruledOut.add(key);
   }
 
-  const questions = form.questions.flatMap(({ questionId }): FormQuestion[] => {
-    const question = keptById.get(questionId);
+  const questions = asked.flatMap(({ key }): FormQuestion[] => {
+    const question = keptByKey.get(key);
     if (!question) return [];
     if (question.requiredWhen === undefined) return [question];
     return [{ ...question, requiredWhen: apply(question.requiredWhen) }];
   });
-  const evaluationOrder = form.evaluationOrder.filter((questionId) => keptById.has(questionId));
-  return { ...form, questions, evaluationOrder };
+  return {
+    id,
+    questions,
+    evaluationOrder: order.filter((key) => keptByKey.has(key)),
+    context: pickComparedContext(questions, context),
+  };
 };

@@ -1,11 +1,10 @@
 import type { CheckOptions } from '@inixiative/json-rules';
 import { keyBy } from 'es-toolkit';
-import { ANSWERS } from '../shared/constants';
+import { answersToRecord } from '../shared/answersToRecord';
 import { passes } from '../shared/passes';
 import type { Answers, BuiltForm, FormQuestion } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
 import { isEmptyList } from './isEmptyList';
-import { toAnswerRows } from './toAnswerRows';
 import type { DisplayedForm, Holds, WorkedOutQuestion } from './types';
 import { workOutQuestion } from './workOutQuestion';
 
@@ -20,24 +19,24 @@ export type DisplayFormOptions = {
  *  changed, so an answer hidden now is there again when its question comes back. The page calls it on
  *  every change, and the server once more on submit. */
 export const displayForm = ({ form, draft, checkOptions }: DisplayFormOptions): DisplayedForm => {
-  const rows: object[] = [];
-  const holds: Holds = (condition) => passes(condition, { [ANSWERS]: rows }, checkOptions);
+  const answers: Answers = {};
+  let data: Record<string, unknown> = form.context;
+  const holds: Holds = (condition) => passes(condition, data, checkOptions);
 
-  const questionsById = keyBy(form.questions, ({ questionId }) => questionId);
-  const workedOutById = new Map<string, WorkedOutQuestion>();
-  for (const questionId of form.evaluationOrder) {
-    const entered = Object.hasOwn(draft, questionId) ? draft[questionId] : undefined;
-    const workedOut = workOutQuestion(questionsById[questionId] as FormQuestion, entered, holds);
-    workedOutById.set(questionId, workedOut);
-    rows.push(...toAnswerRows(form.questionPath, questionId, workedOut.value));
+  const questionsByKey = keyBy(form.questions, ({ key }) => key);
+  const workedOutByKey = new Map<string, WorkedOutQuestion>();
+  for (const key of form.evaluationOrder) {
+    const entered = Object.hasOwn(draft, key) ? draft[key] : undefined;
+    const workedOut = workOutQuestion(questionsByKey[key] as FormQuestion, entered, holds);
+    workedOutByKey.set(key, workedOut);
+    if (workedOut.value === undefined || isEmptyList(workedOut.value)) continue;
+    answers[key] = workedOut.value;
+    data = { ...form.context, ...answersToRecord(answers) };
   }
 
   const questions = form.questions.map((question) =>
-    displayQuestion(question, workedOutById.get(question.questionId) as WorkedOutQuestion, holds),
+    displayQuestion(question, workedOutByKey.get(question.key) as WorkedOutQuestion, holds),
   );
-  const answers: Answers = {};
-  for (const { questionId, value } of questions)
-    if (value !== undefined && !isEmptyList(value)) answers[questionId] = value;
   const issues = questions.flatMap((question) => question.issues);
   return { questions, answers, valid: issues.length === 0, issues };
 };

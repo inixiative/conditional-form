@@ -10,24 +10,26 @@
 import { buildForm, type FormDefinition } from '@inixiative/conditional-form';
 
 const definition: FormDefinition = {
-  id: 'signup',
+  id: 'event',
   questions: [
-    { questionId: 'company', kind: 'boolean', label: 'Signing up for a company' },
     {
-      questionId: 'companyName',
-      kind: 'text',
-      label: 'Company name',
+      key: 'categoryId',
+      type: 'String',
+      input: 'select',
+      label: 'Category',
       requiredWhen: true,
-      showWhen: {
-        field: 'answers',
-        arrayOperator: 'any',
-        condition: {
-          all: [
-            { field: 'question.id', operator: 'equals', value: 'company' },
-            { field: 'value', operator: 'equals', value: true },
-          ],
-        },
-      },
+      options: [
+        { value: 'league', label: 'League' },
+        { value: 'tournament', label: 'Tournament' },
+      ],
+    },
+    { key: 'players', type: 'IntRange', input: 'numberRange', label: 'Players' },
+    {
+      key: 'configuration.rounds',
+      type: 'Int',
+      input: 'number',
+      label: 'Rounds',
+      showWhen: { field: 'categoryId', operator: 'equals', value: 'tournament' },
     },
   ],
 };
@@ -35,21 +37,102 @@ const definition: FormDefinition = {
 const form = buildForm({ definition, context: { 'actor:User': user } });
 ```
 
-- **Kinds:** `boolean`, `text`, `number`, `date` (`YYYY-MM-DD`), `choice`, `multiChoice`.
+- **`key`** is where the answer goes. Conditions read it by the same name.
+- **`type`** is what the answer is, and **`input`** is how it is entered. The two must suit each other.
 - **`showWhen`** goes on a question or on one option. **`requiredWhen`** goes on a question; `true` means always.
-- **Conditions read answers as rows**, `{ question: { id }, value }`, and must name the question with `equals` or `in`, alone or directly in the row condition's `all`. A `multiChoice` has one row per pick. Set `questionPath` when your rows carry the id elsewhere.
+- **`other: true`** adds an option `other`, and a required text question at `<key>Other` for when it is picked.
 - **Questions can be decided by later ones.** `buildForm` works out the order.
-- **`context`** is what conditions read beside the answers. Every test of it is replaced by its result, so the built form is safe to send to a browser. Questions and options those results rule out are left out, and so are questions that depend only on them. A question that depends on one ruled-out option is still in the form.
+- **`context`** is what conditions read beside the answers, named by `map:Model`. Tests of it are replaced by their results before the form reaches a browser. Only a value that an answer is compared with stays in the form.
 
-**When a form is saved**, call `checkDefinition(definition, { lens })`. It throws a `FormDefinitionError` listing the problems: questions that decide each other, unknown or duplicate ids, invalid conditions, and anything your lens doesn't allow a condition to read. `formFieldMap` is the answers' field map to build that lens from. One test can't compare an answer with the context. `buildForm` makes the same checks, without the lens.
+| Type | Answer | Inputs | Inputs with `options` |
+| --- | --- | --- | --- |
+| `String` | text | `text`, `textarea`, `email` | `radio`, `select` |
+| `Int`, `Decimal` | number | `number`, `slider` | `radio`, `select` |
+| `Boolean` | `true` or `false` | `checkbox`, `toggle` | |
+| `Date` | `YYYY-MM-DD` | `date` | `radio`, `select` |
+| `DateTime` | ISO with its offset | `dateTime` | `radio`, `select` |
+| `String[]`, `Int[]` | a list | `tags` | `checkboxes`, `multiSelect` |
+| `IntRange`, `DecimalRange` | `[start, end]` | `numberRange` | |
+| `DateRange`, `DateTimeRange` | `[start, end]` | `dateRange`, `dateTimeRange` | |
+| `Json` | any JSON | your own | |
+
+Name an input of your own in the definition's `customInputs`, with the types it can enter: `{ currency: ['Decimal'] }`.
+
+**A range includes both ends.** To check a value against a range someone entered:
+
+```ts
+{ field: 'seats', operator: 'between', path: 'players' }
+```
+
+**An unanswered question is not equal to anything**, so `notEquals` is true for it.
+
+**When a form is saved**, call `checkDefinition(definition, { lens })`. It throws a `FormDefinitionError` listing the problems: questions that decide each other, a condition on a question or an option that isn't there, types that can't be compared, and anything your lens doesn't allow a condition to read. `questionsToFieldMap` makes the answers' field map to build that lens from.
+
+## Questions from your models
+
+`modelsToQuestions` turns rows you have loaded into questions. You say which models there are and how they are joined.
+
+```ts
+const { questions, unreachable } = modelsToQuestions({
+  config: {
+    fieldMapSet,
+    models: [
+      { key: 'categoryId', type: 'String', input: 'select', label: 'Category', model: 'app:Category' },
+      {
+        key: 'templateId',
+        type: 'String',
+        input: 'select',
+        label: 'Template',
+        model: 'app:Template',
+        dependsOn: ['category'],
+      },
+    ],
+    questions: {
+      model: 'app:Question',
+      formJunction: 'app:FormQuestion',
+      junction: { model: 'app:ResourceQuestion', axes: [{ field: 'resourceModel', fkMap }] },
+    },
+    options: {
+      model: 'app:Option',
+      formJunction: 'app:FormOption',
+      junction: { model: 'app:ResourceOption', axes: [{ field: 'resourceModel', fkMap }] },
+    },
+  },
+  data: { 'app:Category': categories, 'app:Template': templates /* and the rest */ },
+});
+
+const definition = { id: 'event', questions: [...questions, ...writtenByHand] };
+```
+
+- **`models`** each become a question whose options are the rows. `dependsOn` names relations, or bridges: a template is offered when its category is picked.
+- **`formJunction`** attaches questions and options to this form. Load one form's rows, in order. A row can replace the question's `description` and `requiredWhen`.
+- **`junction`** attaches them to what is picked: these questions belong to that template. An axis is `{ field, fkMap }` (a foreign key per model), `{ field, id }` (one id column) or `{ relation }`. Everything one row points at must be picked. Any one row is enough.
+- **Either junction can be left out.** Without both, every row is in the form.
+- **`isAlwaysShown`** on a row means it needs no attachment.
+- **`conditions`** on any row, a junction row included, must hold as well.
+- **An option belongs to one question.**
+- **`unreachable`** lists the rows that no answer can bring in.
+
+Rows of questions need the columns `key`, `type`, `input` and `label`; rows of options need `value` and `label`. If yours are named differently, map them first, or write the questions by hand: the result is the same `FormQuestion`.
+
+## Start from earlier answers
+
+```ts
+const draft = createDraft({ form, record, saved });
+```
+
+- **`record`** is what is already known, on a new form or when editing: `{ categoryId: 'league', configuration: { rounds: 5 } }`. Values from a database are converted, such as a `Date` to `YYYY-MM-DD`. Leave out what you don't want to prefill.
+- **`saved`** is the draft of a form someone paused. It wins over `record`, and it includes the answers of questions that are hidden now. Store the draft for this, not `answers`.
+
+An earlier answer that no longer fits is handled like any other entry: an option that is gone counts as unanswered.
 
 ## Display
 
 ```ts
-const { questions, answers, valid } = displayForm({ form, draft });
+const { questions, answers, issues, valid } = displayForm({ form, draft });
 ```
 
-Call it on every change. The draft is never changed.
+Call it on every change. The draft is never changed. `answersToRecord(answers)` puts each answer where its key says: `{ configuration: { rounds: 5 } }`.
 
 In React, the hook does that and adds the controls:
 
@@ -68,11 +151,12 @@ You hold the draft. `update` gets one question's change to merge, and `{ commit:
 | Case | Result |
 | --- | --- |
 | A question hides | Its answer stays in the draft and is not sent. It is back when the question is. |
-| `choice` with one option left | Hidden, and that option is sent (`status: 'automatic'`). |
-| `choice` or `multiChoice` with none left | Hidden, and nothing is sent. |
-| `multiChoice` with one left | Shown: ticking it is still a yes or no. |
+| One option left, pick one | Hidden, and that option is sent (`status: 'automatic'`). |
+| No options left | Hidden, and nothing is sent. |
+| One option left, pick several | Shown: ticking it is still a yes or no. |
 | A pick that is no longer offered | Counts as unanswered, and returns if the option does. |
-| `boolean` | Always true or false. When required, it must be true. |
+| `Boolean` | Always true or false. When required, it must be true. |
+| A range with one end | Not sent, and reported as `invalidRange`. |
 
 ## On submit
 

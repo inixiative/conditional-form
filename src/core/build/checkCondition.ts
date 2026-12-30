@@ -1,11 +1,14 @@
-import type { Lens, LensNarrowing } from '@inixiative/json-rules';
-import type { FormQuestion } from '../shared/types';
+import type { Condition, Lens, LensNarrowing } from '@inixiative/json-rules';
+import { uniq } from 'es-toolkit';
 import { findRuleProblem } from './findRuleProblem';
-import { readQuestions } from './readQuestions';
-import type { FormDefinitionIssue, PlacedCondition } from './types';
+import { findTestProblem } from './findTestProblem';
+import { listLeaves } from './listLeaves';
+import { listReads } from './listReads';
+import { listUnknownOptions } from './listUnknownOptions';
+import type { FormDefinitionIssue, PlacedCondition, QuestionsByKey } from './types';
 
 export type CheckedCondition = {
-  questionId: string;
+  key: string;
   issues: FormDefinitionIssue[];
   /** The questions this one's answer depends on through the condition. */
   dependsOn: string[];
@@ -13,40 +16,43 @@ export type CheckedCondition = {
 
 type CheckConditionOptions = {
   placed: PlacedCondition;
-  kindById: ReadonlyMap<string, FormQuestion['kind']>;
-  questionPath: string;
+  questionsByKey: QuestionsByKey;
   lens?: Lens | LensNarrowing;
 };
 
 export const checkCondition = ({
   placed,
-  kindById,
-  questionPath,
+  questionsByKey,
   lens,
 }: CheckConditionOptions): CheckedCondition => {
   const { condition, decidesAnswer, ...place } = placed;
-  const { questionId, optionId } = place;
-  const name = optionId ? `${questionId}, option ${optionId}` : questionId;
+  const { key, option } = place;
+  const name = option === undefined ? key : `${key}, option ${option}`;
   const issue = (code: FormDefinitionIssue['code'], problem: string): FormDefinitionIssue => ({
     ...place,
     code,
     message: `${name}: ${problem}`,
   });
 
-  const problem = findRuleProblem(condition, lens);
-  if (problem) return { questionId, issues: [issue('invalidCondition', problem)], dependsOn: [] };
-  const reads = readQuestions(condition, questionPath);
-  if ('problem' in reads)
-    return { questionId, issues: [issue('invalidCondition', reads.problem)], dependsOn: [] };
+  const ruleProblem = findRuleProblem(condition, lens);
+  if (ruleProblem) return { key, issues: [issue('invalidCondition', ruleProblem)], dependsOn: [] };
 
-  const issues = reads.questionIds
-    .filter((id) => !kindById.has(id))
-    .map((id) => issue('unknownQuestion', `reads ${id}, which this form does not ask`));
-  for (const id of reads.dateQuestionIds) {
-    const kind = kindById.get(id);
-    if (kind !== undefined && kind !== 'date')
-      issues.push(issue('invalidCondition', `compares ${id}, a ${kind} question, as a date`));
+  const issues: FormDefinitionIssue[] = [];
+  const dependsOn: string[] = [];
+  for (const test of listLeaves(condition)) {
+    const { questions, unknownPaths } = listReads(test as Condition, questionsByKey);
+    dependsOn.push(...questions.map(({ question }) => question.key));
+    for (const path of unknownPaths)
+      issues.push(issue('unknownQuestion', `reads ${path}, which this form does not ask`));
+    const problem = findTestProblem(test, questionsByKey);
+    if (problem) issues.push(issue('invalidCondition', problem));
+    for (const value of listUnknownOptions(test, questionsByKey))
+      issues.push(
+        issue(
+          'unknownOption',
+          `looks for ${test.field} to be ${JSON.stringify(value)}, which it does not offer`,
+        ),
+      );
   }
-  const dependsOn = decidesAnswer ? reads.questionIds.filter((id) => kindById.has(id)) : [];
-  return { questionId, issues, dependsOn };
+  return { key, issues, dependsOn: decidesAnswer ? uniq(dependsOn) : [] };
 };

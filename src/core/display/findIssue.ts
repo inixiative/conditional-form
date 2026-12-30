@@ -1,15 +1,19 @@
 import type { AnswerValue } from '../shared/types';
 import { isEmptyList } from './isEmptyList';
-import type { QuestionIssue } from './types';
+import type { QuestionIssue, WorkedOutQuestion } from './types';
 
-type Answered = { value: AnswerValue | undefined; invalidType?: boolean; required: boolean };
+type Answered = {
+  value: AnswerValue | undefined;
+  problem: WorkedOutQuestion['problem'];
+  required: boolean;
+};
 
 export const findIssue = ({
   value,
-  invalidType,
+  problem,
   required,
 }: Answered): QuestionIssue['code'] | undefined => {
-  if (invalidType) return 'invalidType';
+  if (problem) return problem;
   const unanswered = value === undefined || value === false || isEmptyList(value);
   return required && unanswered ? 'required' : undefined;
 };
