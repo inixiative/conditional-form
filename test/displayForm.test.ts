@@ -6,6 +6,7 @@ import {
   answersToRecord,
   buildForm,
   type ComposedQuestion,
+  composeFreeForm,
   type DisplayedForm,
   type DisplayedQuestion,
   displayForm,
@@ -324,6 +325,50 @@ describe('displayForm', () => {
           answers: { size: 'l', tall: true },
         },
       );
+    });
+  });
+
+  describe('a write-in', () => {
+    const source = {
+      key: 'source',
+      type: 'String',
+      input: 'select',
+      label: 'Source',
+      options: [
+        'friend',
+        { value: 'event', label: 'Event', writeIn: true },
+        { value: 'other', label: 'Other', writeIn: true },
+      ],
+    } as const;
+    const questions = composeFreeForm([source]);
+    const written = { sourceWriteIn: 'The spring fair' };
+
+    test('is asked for while its option is picked, and comes back with it', () => {
+      const answersTo = (pick: string) => display(questions, { source: pick, ...written }).answers;
+      expect(answersTo('event')).toEqual({ source: 'event', ...written });
+      expect(answersTo('friend')).toEqual({ source: 'friend' });
+      expect(answersTo('other')).toEqual({ source: 'other', ...written });
+    });
+
+    test('is required once picked, by the server and the page', () => {
+      expect(display(questions, { source: 'other' }).issues).toEqual([
+        { key: 'sourceWriteIn', code: 'required' },
+      ]);
+      expect(display(questions, {}).valid).toBe(true);
+    });
+
+    test('is asked for when the pick is one of several, or a default', () => {
+      const several = { ...source, type: 'String[]', input: 'checkboxes' } as const;
+      const many = composeFreeForm([{ ...several, options: source.options.slice(1, 2) }]);
+      expect(display(many, { source: ['event'], ...written }).answers).toEqual({
+        source: ['event'],
+        ...written,
+      });
+      const filled = composeFreeForm([{ ...source, default: 'other' }]);
+      expect(questionIn(display(filled, {}), 'sourceWriteIn')).toMatchObject({
+        status: 'shown',
+        required: true,
+      });
     });
   });
 
