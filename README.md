@@ -16,7 +16,7 @@ There are two ways to make a form, and both give you the same list of questions 
 | `form` | the bucket | `formQuestions` |
 | `formQuestion` | a question on this form | `id`, `question`, `position`, `conditions`, `required`, `default`, `reask` |
 | `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `conditions`, `options` |
-| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions` |
+| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions`, `writeIn` |
 
 ```ts
 import { composeForm } from '@inixiative/conditional-form';
@@ -94,6 +94,16 @@ const questions = composeFreeForm([
 - **`key`** is where the answer goes, such as `configuration.rounds`. Conditions read it by the same name.
 - **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that.
 - **`required`, `default` and `reask`** work here too.
+
+## Let someone write their own
+
+Put `writeIn: true` on an option, such as "Other". Picking it asks for text, in a required question of its own that comes right after:
+
+```ts
+{ source: 'event', sourceWriteIn: 'The spring fair' }
+```
+
+The pick stays an ordinary answer, so conditions and counts read it as before. Several options can be write-ins when one is picked, and only one when several are.
 
 ## Types and inputs
 
