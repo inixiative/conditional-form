@@ -1,12 +1,14 @@
 import type { ComposedQuestion } from '../shared/types';
-import { composeQuestion } from './composeQuestion';
-import { findKeyProblem } from './findKeyProblem';
-import type { Form } from './types';
+import { composeFreeForm } from './composeFreeForm';
+import { formQuestionToQuestion } from './formQuestionToQuestion';
+import { readRow } from './readRow';
+import { sortByPosition } from './sortByPosition';
 
-/** Puts each question together with what this form says about it. Throws when two questions would
- *  answer in the same place. */
-export const composeForm = ({ id, questions }: Form): ComposedQuestion[] => {
-  const problem = findKeyProblem(questions.map(({ question }) => question.key));
-  if (problem) throw new Error(`Form ${id}: ${problem}`);
-  return questions.map(composeQuestion);
+/** A form as you store it, loaded with its form questions, their questions and the options of
+ *  those. `conditionalForm.models` says what your columns are called. */
+export const composeForm = (form: object): ComposedQuestion[] => {
+  const { formQuestions } = readRow('form', form);
+  if (!Array.isArray(formQuestions)) throw new Error('the form questions must be a list');
+  const asked = formQuestions.map((row) => readRow('formQuestion', row));
+  return composeFreeForm(sortByPosition(asked).map(formQuestionToQuestion));
 };

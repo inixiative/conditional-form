@@ -4,48 +4,97 @@
 
 **Headless conditional forms on [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).** It draws nothing and stores nothing. MIT licensed.
 
-## Questions and forms
+There are two ways to make a form, and both give you the same list of questions with their options:
 
-A **question** and its **options** know nothing about any form. A **form** says which questions it asks, in what order, which of their options it offers, and what is different here.
+- **`composeForm`** takes a form you store.
+- **`composeFreeForm`** takes questions you already have.
+
+## A stored form
+
+| Part | What it is | What it holds |
+| --- | --- | --- |
+| `form` | the bucket | `formQuestions` |
+| `formQuestion` | a question on this form | `question`, `position`, `requiredWhen`, `presetValue`, and its own `description` and `conditions` |
+| `question` | what is asked, on any form | `key`, `type`, `input`, `label`, `description`, `conditions`, `options` |
+| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions` |
 
 ```ts
-import { composeForm, type Form, type Question } from '@inixiative/conditional-form';
+import { composeForm } from '@inixiative/conditional-form';
 
-const category: Question = {
-  key: 'categoryId',
-  type: 'String',
-  input: 'select',
-  label: 'Category',
-  options: [
-    { id: 'league', label: 'League' },
-    { id: 'tournament', label: 'Tournament' },
-  ],
-};
-const rounds: Question = {
-  key: 'configuration.rounds',
-  type: 'Int',
-  input: 'number',
-  label: 'Rounds',
-  showWhen: { field: 'categoryId', operator: 'equals', value: 'tournament' },
-};
+const form = await prisma.form.findUniqueOrThrow({
+  where: { id },
+  include: { formQuestions: { include: { question: { include: { options: true } } } } },
+});
 
-const form: Form = {
-  id: 'event',
-  questions: [
-    { question: category, requiredWhen: true },
-    { question: rounds, description: 'At most nine' },
-  ],
-};
-
-composeForm(form); // each question put together, in order
+const questions = composeForm(form);
 ```
 
-- **`key`** is where the answer goes. Conditions read it by the same name.
-- **`type`** is what the answer is, and **`input`** is how it is entered: any name your renderer knows.
+- **`conditions`** on the question and on the form question must both hold.
+- **`description`** on the form question replaces the question's.
+- **`presetValue`** answers the question for this form, without showing it.
+- **An empty column counts as absent**, and a column the library doesn't know stays behind.
+
+### When your models look different
+
+Say so once, when your app starts. Leave out what goes by our name.
+
+```ts
+import { engineGlobals } from '@inixiative/globals';
+
+engineGlobals.set('conditionalForm.models', {
+  form: { columns: { formQuestions: 'fields' } },
+  formQuestion: { columns: { question: 'definition', position: 'sortOrder' } },
+  question: {
+    columns: { type: 'kind', input: 'kind', options: 'settings.choices' },
+    types: { picklist: 'String' },
+    inputs: { picklist: 'select' },
+  },
+  option: { columns: { label: 'name' } },
+});
+```
+
+- **A dot** goes into a related row or a Json column.
+- **Options** can be rows, or a list on the question: objects, plain text or numbers.
+- **`types` and `inputs`** turn your names into ours.
+
+## A free form
+
+```ts
+import { composeFreeForm } from '@inixiative/conditional-form';
+
+const questions = composeFreeForm([
+  {
+    key: 'department',
+    type: 'String',
+    input: 'select',
+    label: 'Department',
+    requiredWhen: true,
+    options: ['Sales', 'People'],
+  },
+  {
+    key: 'team',
+    type: 'String',
+    input: 'radio',
+    label: 'Team',
+    options: [
+      { id: 'audit', label: 'Audit' },
+      {
+        id: 'payroll',
+        label: 'Payroll',
+        conditions: { field: 'department', operator: 'equals', value: 'People' },
+      },
+    ],
+  },
+]);
+```
+
+- **`key`** is where the answer goes, such as `configuration.rounds`. Conditions read it by the same name.
 - **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that.
-- **`showWhen`** goes on a question or an option, and again where a form uses it. Both must hold.
-- **`requiredWhen`** belongs to the form; `true` means always.
-- **A form that selects no options** offers all the question has.
+- **`requiredWhen`** is a condition too; `true` means always.
+
+## Types and inputs
+
+`type` is what the answer is. `VALUE_TYPES` lists them:
 
 | Type | Answer |
 | --- | --- |
@@ -58,70 +107,4 @@ composeForm(form); // each question put together, in order
 | `IntRange`, `DecimalRange`, `DateRange`, `DateTimeRange` | `[start, end]`, both included |
 | `Json` | any JSON |
 
-## Load a form from a database
-
-Four tables hold the same shape, and one query loads it.
-
-```prisma
-model Question {
-  id          String  @id
-  key         String
-  type        String
-  input       String
-  label       String
-  description String?
-  showWhen    Json?
-  options     QuestionOption[]
-  forms       FormQuestion[]
-}
-
-model QuestionOption {
-  id         String   @id
-  questionId String
-  position   Int
-  label      String
-  value      Json?
-  showWhen   Json?
-  question   Question @relation(fields: [questionId], references: [id])
-  forms      FormOption[]
-}
-
-model FormQuestion {
-  id           String   @id
-  formId       String
-  questionId   String
-  position     Int
-  description  String?
-  showWhen     Json?
-  requiredWhen Json?
-  question     Question @relation(fields: [questionId], references: [id])
-  options      FormOption[]
-}
-
-model FormOption {
-  id             String         @id
-  formQuestionId String
-  optionId       String
-  position       Int
-  showWhen       Json?
-  formQuestion   FormQuestion   @relation(fields: [formQuestionId], references: [id])
-  option         QuestionOption @relation(fields: [optionId], references: [id])
-}
-```
-
-```ts
-const byPosition = { orderBy: { position: 'asc' } } as const;
-const questions = await prisma.formQuestion.findMany({
-  where: { formId },
-  ...byPosition,
-  include: {
-    question: { include: { options: byPosition } },
-    options: { ...byPosition, include: { option: true } },
-  },
-});
-
-// The columns are plain text and Json, so TypeScript has to be told what they hold.
-const form = { id: formId, questions } as unknown as Form;
-```
-
-An empty column counts as absent, and a column the library doesn't know stays behind. If yours are named differently, map the rows to a `Form` first.
+`input` is how it is entered. `INPUTS` lists them: `text`, `textarea`, `email`, `number`, `slider`, `checkbox`, `toggle`, `radio`, `select`, `checkboxes`, `multiSelect`, `tags`, `date`, `dateTime`, `numberRange`, `dateRange` and `dateTimeRange`. Your app draws each one.

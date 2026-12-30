@@ -1,11 +1,11 @@
 export { composeForm } from './core/build/composeForm';
+export { composeFreeForm } from './core/build/composeFreeForm';
 export type {
-  Form,
-  FormOption,
-  FormQuestion,
-  Question,
-  QuestionOption,
-} from './core/build/types';
+  ConditionalFormEngineGlobals,
+  ConditionalFormModels,
+} from './core/build/engineGlobals';
+export type { Option, Question } from './core/build/types';
+export { INPUTS, type Input } from './core/shared/inputs';
 export type {
   ComposedOption,
   ComposedQuestion,
@@ -13,5 +13,5 @@ export type {
   OptionPick,
   OptionValue,
   ValueByType,
-  ValueType,
 } from './core/shared/types';
+export { VALUE_TYPES, type ValueType } from './core/shared/valueTypes';

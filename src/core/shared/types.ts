@@ -1,4 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
+import type { Input } from './inputs';
+import type { ValueType } from './valueTypes';
 
 export type JsonValue =
   | string
@@ -26,7 +28,6 @@ export type ValueByType = {
   DateTimeRange: readonly [string, string];
 };
 
-export type ValueType = keyof ValueByType;
 export type OptionValue = string | number;
 
 /** Picking an option answers with its `id`. One without an `id` answers with its `value`. */
@@ -42,17 +43,17 @@ export type ComposedOption = OptionPick & {
   label: string;
   description?: string;
   /** When the option is offered; `true` for always. */
-  showWhen: Condition;
+  conditions: Condition;
 };
 
 export type ComposedQuestion = {
   key: string;
   type: ValueType;
-  input: string;
+  input: Input;
   label: string;
   description?: string;
   /** When the question applies; `true` for always. */
-  showWhen: Condition;
+  conditions: Condition;
   /** When an answer is required; `false` for never. */
   requiredWhen: Condition;
   options?: readonly ComposedOption[];
