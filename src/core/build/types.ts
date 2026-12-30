@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import type { Input } from '../shared/inputs';
-import type { AnswerValue, OptionPick, OptionValue } from '../shared/types';
+import type { AnswerValue, Id, OptionPick, OptionValue } from '../shared/types';
 import type { ValueType } from '../shared/valueTypes';
 
 export type Option = OptionPick & {
@@ -11,6 +11,9 @@ export type Option = OptionPick & {
 };
 
 export type Question = {
+  id?: Id | null;
+  /** The row that puts the question on this form. */
+  formQuestionId?: Id | null;
   /** Where the answer goes: `templateId`, or `configuration.rounds` inside an object. Conditions read
    *  the answer by it. */
   key: string;
