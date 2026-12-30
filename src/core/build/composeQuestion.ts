@@ -1,8 +1,8 @@
 import { invariant, isNil, omitBy } from 'es-toolkit';
+import { isAnswer } from '../shared/isAnswer';
 import type { ComposedQuestion } from '../shared/types';
 import { composeOption } from './composeOption';
 import type { Question } from './types';
-import { validateDefault } from './validateDefault';
 import { validateName } from './validateName';
 
 /** Copies the fields it names and no others: a question can carry more than a form should. */
@@ -11,7 +11,10 @@ export const composeQuestion = (question: Question): ComposedQuestion => {
   invariant(label, `${key} has no label`);
   validateName(key, 'type', type);
   validateName(key, 'input', input);
-  if (!isNil(question.default)) validateDefault(key, type, question.default);
+  invariant(
+    isNil(question.default) || isAnswer(question, question.default),
+    `the default of ${key}, ${JSON.stringify(question.default)}, is not a ${type}`,
+  );
   const composed = {
     key,
     type,

@@ -55,6 +55,7 @@ engineGlobals.set('conditionalForm.models', {
 });
 ```
 
+- **A column you name must be on the row**, even if it is empty, so a renamed one is noticed. An option may leave it out.
 - **A dot** goes into a related row or a Json column.
 - **Options** can be rows, or a list on the question: objects, plain text or numbers.
 

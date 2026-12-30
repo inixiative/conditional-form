@@ -54,8 +54,17 @@ describe('composeForm', () => {
     const { label: prompt, ...rest } = team;
     const form = {
       fields: [
-        { sortOrder: 2, required: true, question: { ...rest, prompt, settings: { choices } } },
-        { sortOrder: 1, fixed: 'sales', question: { ...department, prompt: 'Department' } },
+        {
+          sortOrder: 2,
+          fixed: null,
+          required: true,
+          question: { ...rest, prompt, settings: { choices } },
+        },
+        {
+          sortOrder: 1,
+          fixed: 'sales',
+          question: { ...department, prompt: 'Department', settings: null },
+        },
       ],
     };
     expect(composeForm(form)).toEqual(expected);
@@ -159,6 +168,15 @@ describe('composeForm', () => {
     expect(composeForm(form)).toEqual(
       composeFreeForm(['a', 'b', 'c'].map((key) => ({ ...team, key }))),
     );
+  });
+
+  test('notices a column that the settings name and a row does not have', () => {
+    setModels({ question: { columns: { conditions: 'rule' } } });
+    expect(() => composeForm({ formQuestions: [{ question: team }] })).toThrow(
+      'a question has no column rule, which the settings name for conditions',
+    );
+    const question = { ...team, rule: null };
+    expect(composeForm({ formQuestions: [{ question }] })).toEqual(composeFreeForm([team]));
   });
 
   const row = { question: team };

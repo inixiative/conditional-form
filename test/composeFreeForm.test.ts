@@ -66,6 +66,14 @@ describe('composeFreeForm', () => {
       [{ type: 'Boolean', default: 0 }],
       'the default of notes, 0, is not a Boolean',
     ],
+    'a default range the wrong way round': [
+      [{ type: 'Int[]', input: 'range', default: [9, 3] }],
+      'the default of notes, [9,3], is not a Int[]',
+    ],
+    'a default on a day that does not exist': [
+      [{ type: 'DateTime', default: '2027-02-30' }],
+      'the default of notes, "2027-02-30", is not a DateTime',
+    ],
     'one value as the default of a list': [
       [{ type: 'Int[]', default: 5 }],
       'the default of notes, 5, is not a Int[]',
