@@ -1,0 +1,41 @@
+body {
+  margin: 0;
+  font:
+    15px / 1.5 system-ui,
+    sans-serif;
+  color: #1c2430;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.4fr) repeat(3, minmax(180px, 1fr));
+  gap: 24px;
+  padding: 24px;
+}
+@media (max-width: 1000px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+}
+h1,
+h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+h2 {
+  font-size: 14px;
+}
+pre {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  background: #f2f4f7;
+}
+.question {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 16px 0;
+}
+button {
+  margin-right: 8px;
+}

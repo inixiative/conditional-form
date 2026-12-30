@@ -15,9 +15,12 @@
     "build": "tsup",
     "test": "NODE_ENV=development bun test",
     "typecheck": "tsc --noEmit",
+    "typecheck:examples": "tsc --noEmit -p tsconfig.examples.json",
     "lint": "biome check .",
-    "check:all": "bun run typecheck && bun run lint && bun run test",
+    "check:all": "bun run typecheck && bun run typecheck:examples && bun run lint && bun run test",
     "check": "inixiative-config bounded -- bun run check:all",
+    "example": "vite",
+    "example:build": "vite build",
     "prepublishOnly": "bun run check && bun run build",
     "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then root=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\"; if [ -x \"$root/node_modules/.bin/lefthook\" ]; then (cd \"$root\" && ./node_modules/.bin/lefthook install); fi; fi && if git rev-parse --git-dir >/dev/null 2>&1 && [ -x node_modules/.bin/inixiative-config ]; then bun ./node_modules/.bin/inixiative-config standards; fi"
   },
@@ -25,7 +28,8 @@
     "json-rules",
     "conditional-form",
     "headless",
-    "forms"
+    "forms",
+    "react"
   ],
   "author": "Aron Greenspan",
   "license": "MIT",
@@ -43,6 +47,16 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/react/index.d.cts",
+        "default": "./dist/react/index.cjs"
+      }
     }
   },
   "dependencies": {
@@ -50,17 +64,33 @@
   },
   "peerDependencies": {
     "@inixiative/globals": "^0.1.0",
-    "@inixiative/json-rules": "^4.17.0"
+    "@inixiative/json-rules": "^4.17.0",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.2",
+    "@happy-dom/global-registrator": "^21.0.4",
     "@inixiative/config": "^0.5.348",
     "@inixiative/globals": "^0.1.1",
     "@inixiative/json-rules": "^4.17.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/bun": "1.4.4",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "happy-dom": "^21.0.4",
     "lefthook": "2.1.9",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsup": "8.5.1",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vite": "^8.4.4"
   },
   "packageManager": "bun@1.4.4"
 }

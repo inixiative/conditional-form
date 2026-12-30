@@ -51,6 +51,18 @@ const { questions, answers, valid } = displayForm({ form, draft });
 
 Call it on every change. The draft is never changed.
 
+In React, the hook does that and adds the controls:
+
+```tsx
+import { type UpdateDraft, useConditionalForm } from '@inixiative/conditional-form/react';
+
+const [value, setValue] = useState<FormDraft>({});
+const update = useCallback<UpdateDraft>((patch) => setValue((draft) => ({ ...draft, ...patch })), []);
+const { questions, answers, valid } = useConditionalForm({ form, value, update });
+```
+
+You hold the draft. `update` gets one question's change to merge, and `{ commit: true }` when the edit is finished (a tick or a pick), for a store with undo. Each question has `kind`, `shown`, `required`, `valid`, `issues`, `value`, `set`, `clear`, and `options` for the two choice kinds. [`examples/Question.tsx`](examples/Question.tsx) is a renderer to copy.
+
 ## Rules it follows
 
 | Case | Result |
@@ -70,3 +82,7 @@ const { answers, valid } = displayForm({ form, draft: submitted });
 ```
 
 The server does the same two steps again. What the page sent is only a draft.
+
+## Example
+
+`bun run example` runs a shipping form that shows the draft, the answers to send and what the server keeps, side by side.

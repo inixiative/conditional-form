@@ -1,6 +1,6 @@
-import { node } from '@inixiative/config/tsup';
+import { react } from '@inixiative/config/tsup';
 
-export default node({
-  entry: { index: 'src/index.ts' },
+export default react({
+  entry: { index: 'src/index.ts', 'react/index': 'src/react/index.ts' },
   external: ['@inixiative/json-rules'],
 });
