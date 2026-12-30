@@ -1,22 +1,14 @@
 import { pickOf } from '../shared/pickOf';
-import type { ComposedOption, ValueType } from '../shared/types';
+import type { ComposedQuestion } from '../shared/types';
 import { isListType } from '../shared/typeTraits';
 import type { Holds, OfferedOption, WorkedOutQuestion } from './types';
 
-type WorkOutChoiceOptions = {
-  type: ValueType;
-  options: readonly ComposedOption[];
-  entered: unknown;
-  holds: Holds;
-};
-
 /** A question with options, from what was picked. */
-export const workOutChoice = ({
-  type,
-  options: possible,
-  entered,
-  holds,
-}: WorkOutChoiceOptions): WorkedOutQuestion => {
+export const workOutChoice = (
+  { type, options: possible = [] }: ComposedQuestion,
+  entered: unknown,
+  holds: Holds,
+): WorkedOutQuestion => {
   const options = possible
     .filter(({ showWhen }) => holds(showWhen))
     .map(({ showWhen: _, ...option }): OfferedOption => option);

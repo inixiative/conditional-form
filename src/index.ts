@@ -10,7 +10,6 @@ export type {
 export { type DisplayFormOptions, displayForm } from './core/display/displayForm';
 export type {
   DisplayedForm,
-  DisplayedOf,
   DisplayedQuestion,
   IssueCode,
   OfferedOption,

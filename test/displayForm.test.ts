@@ -169,10 +169,8 @@ describe('displayForm', () => {
   };
   for (const [name, [entered, issues]] of Object.entries(ranges))
     test(`does not send a range ${name}`, () => {
-      expect(display([ofType('a', 'IntRange')], { a: entered })).toMatchObject({
-        answers: {},
-        issues,
-      });
+      const form = display([ofType('a', 'IntRange')], { a: entered });
+      expect([form.answers, form.issues]).toEqual([{}, issues] as never);
     });
 
   test('reads an earlier range, both ends included', () => {
@@ -251,6 +249,53 @@ describe('displayForm', () => {
       } as never);
     });
 
+  test('fails only the test that an answer breaks, as the built form does', () => {
+    const early = answered('meta.when', { dateOperator: 'before', value: '2026-01-01' });
+    const given = answered('meta', { operator: 'exists' });
+    const isPro = organizationIs('tier', 'pro');
+    const questions = [
+      ofType('meta', 'Json'),
+      text('a', { requiredWhen: { any: [early, given] } }),
+      text('b', { showWhen: { any: [early, isPro] } }),
+    ];
+    const context = { 'tenant:Organization': { tier: 'pro' } };
+    const form = display(questions, { meta: { when: 'soon' }, b: 'x' }, context);
+    expect(form.issues).toEqual([{ key: 'a', code: 'required' }]);
+    expect(form.answers).toMatchObject({ b: 'x' });
+  });
+
+  test('takes a draft that is nothing, or nested too deep to read', () => {
+    const questions = [{ ...ofType('a', 'Json'), requiredWhen: true }];
+    const form = buildForm({ form: formOf(questions), context: {} });
+    for (const draft of [null, undefined])
+      expect(displayForm({ form, draft }).issues).toEqual([{ key: 'a', code: 'required' }]);
+    const deep = JSON.parse('['.repeat(50_000) + ']'.repeat(50_000));
+    expect(displayForm({ form, draft: { a: deep } }).issues).toEqual([
+      { key: 'a', code: 'invalidType' },
+    ]);
+  });
+
+  test('sends no blanks', () => {
+    const questions = [text('a'), ofType('b', 'String[]'), ofType('c', 'String[]')];
+    expect(display(questions, { a: '  ', b: ['x', '', ' '], c: [''] }).answers).toEqual({
+      b: ['x'],
+    });
+  });
+
+  test('puts the ends of a range in order of time', () => {
+    const [late, early] = ['2027-03-01T10:00:00+05:00', '2027-03-01T09:00:00Z'];
+    const issuesOf = (a: unknown) => display([ofType('a', 'DateTimeRange')], { a }).issues.length;
+    expect([issuesOf([late, early]), issuesOf([early, late])]).toEqual([0, 1]);
+  });
+
+  test('shows no conditions', () => {
+    const questions = [
+      choice('a', { x: answerIs('b', 'y') }, { showWhen: answerIs('b', 'y') }),
+      text('b'),
+    ];
+    expect(JSON.stringify(display(questions, { b: 'y' }))).not.toContain('showWhen');
+  });
+
   test('reads the clock it is given, and the current time without one', () => {
     const showWhen = answered('day', { dateOperator: 'before', value: { ago: { days: 3 } } });
     const questions = [ofType('day', 'Date'), text('b', { showWhen })];
@@ -283,10 +328,9 @@ describe('displayForm', () => {
         ofType('on', 'Date'),
         text('why', { showWhen: early }),
       ];
-      expect(display(questions, { on: date, why: 'x' })).toMatchObject({
-        answers: {},
-        issues: [{ key: 'on', code: 'invalidType' }],
-      });
+      const form = display(questions, { on: date, why: 'x' });
+      expect(form.answers).toEqual({});
+      expect(form.issues).toEqual([{ key: 'on', code: 'invalidType' }]);
       expect(display(questions, { on: '2024-02-29', why: 'x' }).answers).toEqual({
         on: '2024-02-29',
         why: 'x',

@@ -151,7 +151,7 @@ const built = buildForm({ form, context: { 'actor:User': user, 'tenant:Organizat
 const { questions, answers, issues, valid } = displayForm({ form: built, draft });
 ```
 
-Call it on every change. **`draft`** is what was entered, by question key, and it is never changed. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`answers`** is what to send, and `answersToRecord(answers)` puts each where its key says: `{ configuration: { rounds: 5 } }`. `pickOf(option)` is what goes in the draft when an option is picked.
+Call it on every change. **`draft`** is what was entered, by question key. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`answers`** is what to send, and `answersToRecord(answers)` puts each where its key says: `{ configuration: { rounds: 5 } }`. `pickOf(option)` is what goes in the draft when an option is picked.
 
 | Case | Result |
 | --- | --- |
@@ -160,9 +160,9 @@ Call it on every change. **`draft`** is what was entered, by question key, and i
 | No options left | Hidden, and nothing is sent. |
 | One option left, pick several | Shown: ticking it is still a yes or no. |
 | A pick that is no longer offered | Counts as unanswered, and returns if the option does. |
-| `Boolean` | Always true or false. When required, it must be true. |
+| `Boolean` | When required, it must be true. |
 | A range with one end, or the wrong way round | Not sent, and reported as `invalidRange`. |
-| A condition that an answer breaks, such as text where it reads a date | Doesn't hold. |
+| A test that an answer breaks, such as one of a date that reads text | That test fails. The rest of the condition still counts. |
 
 **On submit**, the server does the same two steps again. What the page sent is only a draft.
 
@@ -172,7 +172,8 @@ const { answers, valid } = displayForm({ form: buildForm({ form, context }), dra
 
 ### Writing conditions
 
-- **To check a value against a range someone entered**, both ends included: `{ field: 'seats', operator: 'between', path: 'players' }`.
+- **To check a value against a range someone entered**: `{ field: 'seats', operator: 'between', path: 'players' }`.
+- **To check an answer against a list in the context**: `{ field: 'country', operator: 'in', path: 'tenant:Organization.countries' }`.
 - **Compare a `DateTime` with `dateOperator`**, never `operator`: the same moment can be written with different offsets.
 - **A relative date** such as `{ ago: { days: 3 } }` reads the current time, or `checkOptions.now`.
 - **An unanswered question is not equal to any value**, so `notEquals` is true for it. Two unanswered questions are equal to each other: add an `exists` test when you compare one with another.

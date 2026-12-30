@@ -4,11 +4,12 @@ import { workOutChoice } from './workOutChoice';
 import { workOutEntry } from './workOutEntry';
 
 export const workOutQuestion = (
-  { type, options, showWhen }: ComposedQuestion,
+  question: ComposedQuestion,
   entered: unknown,
   holds: Holds,
 ): WorkedOutQuestion => {
+  const { type, options, showWhen } = question;
   if (!holds(showWhen))
     return { status: 'hidden', value: undefined, ...(options && { options: [] }) };
-  return options ? workOutChoice({ type, options, entered, holds }) : workOutEntry(type, entered);
+  return options ? workOutChoice(question, entered, holds) : workOutEntry(type, entered);
 };
