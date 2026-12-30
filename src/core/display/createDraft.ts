@@ -1,4 +1,4 @@
-import { isPlainObject } from 'es-toolkit';
+import { readOwnPath } from '@inixiative/json-rules';
 import type { BuiltForm } from '../shared/types';
 import { toEntry } from './toEntry';
 import type { FormDraft } from './types';
@@ -12,23 +12,14 @@ export type CreateDraftOptions = {
   saved?: FormDraft;
 };
 
-const readAt = (record: unknown, key: string): unknown =>
-  key
-    .split('.')
-    .reduce(
-      (value, name) =>
-        isPlainObject(value) && Object.hasOwn(value, name) ? value[name] : undefined,
-      record,
-    );
-
 /** The draft to open a form with. An answer that no longer fits is handled like any other entry: a
  *  pick that isn't offered counts as unanswered. */
 export const createDraft = ({ form, record = {}, saved = {} }: CreateDraftOptions): FormDraft => {
   const known: FormDraft = {};
   for (const { key, type } of form.questions) {
-    const stored = readAt(record, key);
-    if (stored !== undefined && stored !== null)
-      known[key] = toEntry(type, stored) as FormDraft[string];
+    const stored = readOwnPath(record, key);
+    const entry = stored === undefined || stored === null ? undefined : toEntry(type, stored);
+    if (entry !== undefined) known[key] = entry as FormDraft[string];
   }
   return { ...known, ...saved };
 };

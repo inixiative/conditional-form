@@ -23,14 +23,16 @@ const rowsToOptions = (source: ModelSource, offered: AttachedModel, questionMode
     from: model,
     to: questionModel,
   });
-  const options = rows.map(({ row, showWhen }) => ({
+  const options = rows.map(({ id, row, showWhen }) => ({
     questionId: listRelatedIds({ source, model, row, relation })[0],
     option: {
+      id,
       ...omitBy(pick(row, OPTION_COLUMNS), isNil),
       ...(showWhen !== undefined && { showWhen }),
     } as QuestionOption,
   }));
-  return { optionsByQuestion: groupBy(options, (each) => String(each.questionId)), unreachable };
+  const byQuestion = groupBy(options, (each) => String(each.questionId));
+  return { optionsByQuestion: new Map(Object.entries(byQuestion)), unreachable };
 };
 
 /** The questions stored as rows, with the options stored as rows of theirs. */
@@ -43,13 +45,14 @@ export const rowsToQuestions = (
   const options = offered && rowsToOptions(source, offered, asked.model);
   const placed = placeOnForm(source, asked);
   const places = [...placed.keys()];
-  const placeOf = (id: unknown) => (placed.has(id) ? places.indexOf(id) : places.length);
+  const placeOf = (id: unknown) =>
+    placed.has(String(id)) ? places.indexOf(String(id)) : places.length;
 
   const questions = sortBy(rows, [({ id }) => placeOf(id)]).map(({ id, row, showWhen }) => {
-    const own = options?.optionsByQuestion[String(id)]?.map(({ option }) => option);
+    const own = options?.optionsByQuestion.get(String(id))?.map(({ option }) => option);
     return {
       ...omitBy(pick(row, QUESTION_COLUMNS), isNil),
-      ...omitBy(pick(placed.get(id) ?? {}, FORM_COLUMNS), isNil),
+      ...omitBy(pick(placed.get(String(id)) ?? {}, FORM_COLUMNS), isNil),
       ...(showWhen !== undefined && { showWhen }),
       ...((own || OPTION_INPUTS.has(String(row.input))) && { options: own ?? [] }),
     } as FormQuestion;

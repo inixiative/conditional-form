@@ -31,12 +31,16 @@ export const pickedCondition = ({
     );
 
   const idField = idFieldOf(findModel(fieldMapSet, target));
-  const offered = new Set(rowsOf(data, target).map((row) => row[idField]));
-  const values = ids.filter((id) => offered.has(id));
+  const wanted = new Set(ids.map(String));
+  const values = rowsOf(data, target)
+    .map((row) => row[idField])
+    .filter((id) => wanted.has(String(id)));
   if (values.length === 0) return false;
   if (!isListType(question.type))
     return { field: question.key, operator: 'in', value: values } as Condition;
   return {
-    any: values.map((value) => ({ field: question.key, operator: 'contains', value })),
+    field: question.key,
+    arrayOperator: 'any',
+    condition: { field: '$', operator: 'in', value: values },
   } as Condition;
 };

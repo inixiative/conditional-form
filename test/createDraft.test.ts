@@ -9,7 +9,6 @@ describe('createDraft', () => {
   test('starts a new form with what is already known', () => {
     const form = build([
       text('company'),
-      text('constructor'),
       text('configuration.rounds', { type: 'Int', input: 'number' }),
       text('fee', { type: 'Decimal', input: 'number' }),
       text('day', { type: 'Date', input: 'date' }),
@@ -32,6 +31,23 @@ describe('createDraft', () => {
       dates: ['2027-03-01', '2027-03-05'],
     });
   });
+
+  const stored: Record<string, [Partial<FormQuestion>, unknown, unknown]> = {
+    'a very small decimal': [
+      { type: 'Decimal', input: 'number' },
+      { toString: () => '1e-7' },
+      1e-7,
+    ],
+    'a whole number kept as text': [{ type: 'Int', input: 'number' }, '5', 5],
+    'an id kept as a number': [{}, 1, '1'],
+    'a date that is not one': [{ type: 'Date', input: 'date' }, new Date('nope'), undefined],
+  };
+  for (const [name, [rest, value, entry]] of Object.entries(stored))
+    test(`reads ${name}`, () => {
+      expect(createDraft({ form: build([text('a', rest)]), record: { a: value } }).a).toEqual(
+        entry as never,
+      );
+    });
 
   test('picks up a paused form where it was left, hidden answers included', () => {
     const form = build([

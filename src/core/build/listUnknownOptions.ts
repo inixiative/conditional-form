@@ -1,5 +1,6 @@
 import type { Condition, ConditionNode } from '@inixiative/json-rules';
 import { castArray } from 'es-toolkit/compat';
+import { pickOf } from '../shared/pickOf';
 import { isListType } from '../shared/typeTraits';
 import { listReads } from './listReads';
 import type { QuestionsByKey } from './types';
@@ -18,6 +19,6 @@ export const listUnknownOptions = (
   if (!read?.question.options) return [];
   const operators = isListType(read.question.type) ? ONE_PICK : WHOLE_VALUE;
   if (!operators.has(String(test.operator))) return [];
-  const offered = new Set<unknown>(read.question.options.map(({ value }) => value));
+  const offered = new Set<unknown>(read.question.options.map(pickOf));
   return castArray(test.value).filter((value) => value !== null && !offered.has(value));
 };

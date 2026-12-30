@@ -31,7 +31,7 @@ export const listRelatedIds = ({
   if (toFields.length === 1 && toFields[0] === idField) return values;
   return idsOf(
     rowsOf(data, target).filter((each) =>
-      toFields.every((column, index) => each[column] === values[index]),
+      toFields.every((column, index) => String(each[column]) === String(values[index])),
     ),
   );
 };

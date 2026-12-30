@@ -23,9 +23,11 @@ export const attachedRowsToConditions = (
   const rows = rowsOf(source.data, attached.model).map((row): AttachedRow => {
     const id = readColumn(model, row, idField);
     const attachedTo =
-      isAttachable && row.isAlwaysShown !== true ? (conditions.get(id) ?? false) : undefined;
+      isAttachable && row.isAlwaysShown !== true
+        ? (conditions.get(String(id)) ?? false)
+        : undefined;
     if (attachedTo === false) {
-      const reason = conditions.has(id)
+      const reason = conditions.has(String(id))
         ? 'what it is attached to is not in the form'
         : 'it is attached to nothing';
       unreachable.push({ model: attached.model, id, reason });

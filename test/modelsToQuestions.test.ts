@@ -8,6 +8,7 @@ import {
   type JunctionAxis,
   type ModelRows,
   modelsToQuestions,
+  pickOf,
 } from '../src';
 import { answerIs, text } from './fixtures';
 
@@ -125,7 +126,7 @@ const data: ModelRows = {
   ],
   'app:Question': [
     asked('prize', { conditions: answerIs('levelId', 'regional') }),
-    asked('rounds', { type: 'Int', input: 'radio' }),
+    asked('rounds', { input: 'radio' }),
     asked('notes'),
     asked('contact'),
     asked('draft', { input: 'radio' }),
@@ -156,9 +157,7 @@ const shows = (tier: string, draft: Record<string, unknown>, rows = data, using 
   const form = buildForm({ definition: { id: 'event', questions }, context });
   return displayForm({ form, draft })
     .questions.filter(({ shown }) => shown)
-    .map(({ key, options }) =>
-      options ? `${key}: ${options.map(({ value }) => value).join(' ')}` : key,
-    );
+    .map(({ key, options }) => (options ? `${key}: ${options.map(pickOf).join(' ')}` : key));
 };
 
 describe('modelsToQuestions', () => {
@@ -173,16 +172,16 @@ describe('modelsToQuestions', () => {
       'templateId: swiss knockout',
       'contact',
       'prize',
-      'rounds: 3 5 7 9',
+      'rounds: r3 r5 r7 r9',
     ]);
   });
 
   test('brings an option only where it is attached', () => {
-    expect(shows('premier', { ...swiss, templateId: 'knockout' })).toContain('rounds: 5 7 9');
+    expect(shows('premier', { ...swiss, templateId: 'knockout' })).toContain('rounds: r5 r7 r9');
   });
 
   test('applies the conditions of a model, an option and a form question', () => {
-    expect(shows('basic', swiss)).toEqual([categories, 'contact', 'rounds: 3 5 9']);
+    expect(shows('basic', swiss)).toEqual([categories, 'contact', 'rounds: r3 r5 r9']);
     expect(shows('premier', { levelId: 'casual', categoryId: 'league' })).toEqual([
       levels,
       categories,
@@ -209,6 +208,47 @@ describe('modelsToQuestions', () => {
       description: 'Who should we call?',
       requiredWhen: true,
     });
+  });
+
+  test('answers with the id of an option, and carries what it stands for', () => {
+    const rounds = modelsToQuestions({ config, data }).questions.find(
+      ({ key }) => key === 'rounds',
+    );
+    expect(rounds?.options?.[1]).toEqual({ id: 'r5', value: 5, label: '5 rounds' });
+  });
+
+  test('joins ids kept as numbers in one table and as text in another', () => {
+    const asksCategories = {
+      ...asks('categoryIds', 'Category'),
+      type: 'Int[]',
+      input: 'checkboxes',
+    } as const;
+    const using: FormConfig = {
+      fieldMapSet: config.fieldMapSet,
+      models: [asksCategories],
+      questions: {
+        model: 'app:Question',
+        formJunction: 'app:FormQuestion',
+        junction: {
+          model: 'app:ResourceQuestion',
+          axes: [{ field: 'resourceModel', id: 'resourceId' }],
+        },
+      },
+    };
+    const rows = {
+      'app:Category': [
+        { id: 1, name: 'League' },
+        { id: 2, name: 'Tournament' },
+      ],
+      'app:Question': [
+        { ...asked('prize'), id: 7 },
+        { ...asked('notes'), id: 8 },
+      ],
+      'app:FormQuestion': [{ questionId: '8' }],
+      'app:ResourceQuestion': [{ questionId: '7', resourceModel: 'Category', resourceId: '2' }],
+    };
+    expect(shows('any', { categoryIds: [1] }, rows, using)).toEqual(['categoryIds: 1 2', 'notes']);
+    expect(shows('any', { categoryIds: [2] }, rows, using)).toContain('prize');
   });
 
   test('works from form questions alone, beside questions written by hand', () => {

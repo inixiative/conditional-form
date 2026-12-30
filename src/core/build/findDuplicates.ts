@@ -1,3 +1,4 @@
+import { pickOf } from '../shared/pickOf';
 import type { FormQuestion } from '../shared/types';
 import type { FormDefinitionIssue } from './types';
 
@@ -8,11 +9,11 @@ export const findDuplicates = (questions: readonly FormQuestion[]): FormDefiniti
   for (const { key, options = [] } of questions) {
     if (keys.has(key)) issues.push({ code: 'duplicateKey', key, message: `${key} is asked twice` });
     keys.add(key);
-    const values = new Set<string | number>();
-    for (const { value } of options) {
-      const message = `${key} offers ${value} twice`;
-      if (values.has(value)) issues.push({ code: 'duplicateOption', key, option: value, message });
-      values.add(value);
+    const picks = new Set<string | number>();
+    for (const option of options.map(pickOf)) {
+      const message = `${key} offers ${option} twice`;
+      if (picks.has(option)) issues.push({ code: 'duplicateOption', key, option, message });
+      picks.add(option);
     }
   }
   for (const key of keys) {

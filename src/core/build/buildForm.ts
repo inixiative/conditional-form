@@ -10,6 +10,7 @@ export type BuildFormOptions = {
   definition: FormDefinition;
   /** Who the form is for, by `map:Model`. `{}` when no condition reads it. */
   context: FormContext;
+  /** `now` defaults to the current time. */
   checkOptions?: CheckOptions;
 };
 
@@ -26,5 +27,11 @@ export const buildForm = ({ definition, context, checkOptions }: BuildFormOption
   const inspected = inspectDefinition({ ...definition, questions });
   const issues = inspected.issues.filter(({ code }) => code !== 'unknownOption');
   if (issues.length > 0) throw new FormDefinitionError(id, issues);
-  return applyContext({ id, questions, evaluationOrder: inspected.order, context, checkOptions });
+  return applyContext({
+    id,
+    questions,
+    evaluationOrder: inspected.order,
+    context,
+    checkOptions: { now: new Date(), ...checkOptions },
+  });
 };

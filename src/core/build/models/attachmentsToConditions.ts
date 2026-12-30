@@ -1,4 +1,4 @@
-import type { Condition } from '@inixiative/json-rules';
+import { type Condition, orCondition } from '@inixiative/json-rules';
 import { combineConditions } from './combineConditions';
 import { findRelationTo } from './findRelationTo';
 import { junctionRowToCondition } from './junctionRowToCondition';
@@ -11,13 +11,13 @@ import type { AttachedModel, ModelSource, Row } from './types';
 export const attachmentsToConditions = (
   source: ModelSource,
   { model, formJunction, junction }: AttachedModel,
-): Map<unknown, Condition> => {
-  const attachments = new Map<unknown, Condition[]>();
+): Map<string, Condition> => {
+  const attachments = new Map<string, Condition[]>();
   const attachRows = (junctionModel: string, toCondition: (row: Row) => Condition) => {
     const { fieldMapSet, data } = source;
     const relation = findRelationTo({ fieldMapSet, from: junctionModel, to: model });
     for (const row of rowsOf(data, junctionModel)) {
-      const [id] = listRelatedIds({ source, model: junctionModel, row, relation });
+      const id = String(listRelatedIds({ source, model: junctionModel, row, relation })[0]);
       attachments.set(id, [...(attachments.get(id) ?? []), toCondition(row)]);
     }
   };
@@ -26,12 +26,5 @@ export const attachmentsToConditions = (
   if (junction)
     attachRows(junction.model, (row) => junctionRowToCondition({ source, junction, row }));
 
-  return new Map(
-    [...attachments].map(([id, conditions]) => {
-      if (conditions.includes(true)) return [id, true];
-      const possible = conditions.filter((condition) => condition !== false);
-      if (possible.length === 0) return [id, false];
-      return [id, possible.length > 1 ? { any: possible } : (possible[0] as Condition)];
-    }),
-  );
+  return new Map([...attachments].map(([id, conditions]) => [id, orCondition(conditions)]));
 };

@@ -17,7 +17,7 @@ export type FormDraft = Record<
 export type QuestionIssue = { key: string; code: 'required' | 'invalidType' | 'invalidRange' };
 
 /** An option on display: its show condition has done its work. */
-export type OfferedOption = Omit<QuestionOption, 'showWhen'>;
+export type OfferedOption = QuestionOption & { showWhen?: undefined };
 
 type Hidden = { status: 'hidden'; shown: false; value: undefined };
 type Shown<Value> = { status: 'shown'; shown: true; value: Value };
