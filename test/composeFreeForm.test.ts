@@ -14,13 +14,23 @@ describe('composeFreeForm', () => {
   });
 
   test('takes options as objects, text and numbers', () => {
-    const options = [{ id: 'a', value: 1, label: 'A', conditions: false }, 'B', 3];
-    const [question] = composeFreeForm([{ ...notes, options }]);
-    expect(question?.options).toEqual([
+    const options = [{ id: 'a', value: 1, label: 'A', conditions: false }, 'B'];
+    const [letters, numbers] = composeFreeForm([
+      { ...notes, options, default: 'a' },
+      { ...notes, key: 'rounds', type: 'Int[]', options: [3, { id: 0, label: 'None' }] },
+    ]);
+    expect(letters?.options).toEqual([
       { id: 'a', value: 1, label: 'A', conditions: false },
       { value: 'B', label: 'B', conditions: true },
-      { value: 3, label: '3', conditions: true },
     ]);
+    expect(numbers?.options).toEqual([
+      { value: 3, label: '3', conditions: true },
+      { id: 0, label: 'None', conditions: true },
+    ]);
+  });
+
+  test('takes an empty text default as none', () => {
+    expect(composeFreeForm([{ ...notes, default: '' }])).toEqual([plainNotes]);
   });
 
   test('takes a default of any type, and when to ask anyway', () => {
@@ -109,6 +119,18 @@ describe('composeFreeForm', () => {
     'an answer inside another': [
       [{ key: 'rules.max' }, { key: 'rules' }],
       "rules.max is inside another question's",
+    ],
+    'an option whose id is not of the type': [
+      [{ type: 'Int', options: [{ id: 'five', value: 5, label: 'Five' }] }],
+      'picking Five answers notes with "five", which is not a Int',
+    ],
+    'an option that is not of the type, among several picks': [
+      [{ type: 'String[]', options: ['a', 3] }],
+      'picking 3 answers notes with 3, which is not a String',
+    ],
+    'a write-in without a type': [
+      [{ type: undefined, options: [{ value: 'other', label: 'Other', writeIn: true }] }],
+      'notes has the type undefined',
     ],
     'a key that names the context': [[{ key: 'actor:User' }], 'actor:User is not a key'],
     'a key that is a list position': [[{ key: 'players.0' }], 'players.0 is not a key'],
