@@ -1,22 +1,33 @@
-import type { ChoiceQuestion } from '../shared/types';
+import type { QuestionOption, ValueType } from '../shared/types';
+import { isListType } from '../shared/typeTraits';
 import type { Holds, OfferedOption, WorkedOutQuestion } from './types';
 
-export const workOutChoice = (
-  question: ChoiceQuestion,
-  entered: unknown,
-  holds: Holds,
-): WorkedOutQuestion => {
-  const options = question.options
+type WorkOutChoiceOptions = {
+  type: ValueType;
+  options: readonly QuestionOption[];
+  entered: unknown;
+  holds: Holds;
+};
+
+/** A question with options, from what was picked. */
+export const workOutChoice = ({
+  type,
+  options: possible,
+  entered,
+  holds,
+}: WorkOutChoiceOptions): WorkedOutQuestion => {
+  const options = possible
     .filter(({ showWhen }) => holds(showWhen))
     .map(({ showWhen: _, ...option }): OfferedOption => option);
   const [only] = options;
   if (!only) return { status: 'hidden', value: undefined, options };
 
-  const optionIds = options.map(({ optionId }) => optionId);
-  if (question.kind === 'multiChoice') {
-    const picked = new Set(Array.isArray(entered) ? entered : []);
-    return { status: 'shown', value: optionIds.filter((id) => picked.has(id)), options };
+  const values = options.map(({ value }) => value);
+  if (isListType(type)) {
+    const picked = new Set<unknown>(Array.isArray(entered) ? entered : []);
+    const value = values.filter((each) => picked.has(each)) as string[] | number[];
+    return { status: 'shown', value, options };
   }
-  if (options.length === 1) return { status: 'automatic', value: only.optionId, options };
-  return { status: 'shown', value: optionIds.find((id) => id === entered), options };
+  if (options.length === 1) return { status: 'automatic', value: only.value, options };
+  return { status: 'shown', value: values.find((value) => value === entered), options };
 };

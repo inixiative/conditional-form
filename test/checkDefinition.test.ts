@@ -1,11 +1,23 @@
 import { describe, expect, test } from 'bun:test';
 import { type Condition, createLens } from '@inixiative/json-rules';
-import { checkDefinition, FormDefinitionError, type FormQuestion, formFieldMap } from '../src';
-import { answered, answerIs, choice, text } from './fixtures';
+import {
+  buildForm,
+  checkDefinition,
+  type FormDefinition,
+  FormDefinitionError,
+  type FormQuestion,
+  questionsToFieldMap,
+  type ValueType,
+} from '../src';
+import { answered, answerIs, choice, several, text } from './fixtures';
 
-const problemsOf = (questions: FormQuestion[], options = {}) => {
+const problemsOf = (
+  questions: FormQuestion[],
+  options = {},
+  customInputs: FormDefinition['customInputs'] = {},
+) => {
   try {
-    checkDefinition({ id: 'form', questions }, options);
+    checkDefinition({ id: 'form', questions, customInputs }, options);
   } catch (error) {
     if (error instanceof FormDefinitionError) return error.issues;
     throw error;
@@ -15,11 +27,14 @@ const problemsOf = (questions: FormQuestion[], options = {}) => {
 
 describe('checkDefinition', () => {
   test('orders a question after the ones that decide it, wherever they are shown', () => {
-    const order = checkDefinition({
-      id: 'form',
-      questions: [text('early', { showWhen: answerIs('late', 'yes') }), text('late')],
+    const { evaluationOrder } = buildForm({
+      definition: {
+        id: 'form',
+        questions: [text('early', { showWhen: answerIs('late', 'yes') }), text('late')],
+      },
+      context: {},
     });
-    expect(order).toEqual(['late', 'early']);
+    expect(evaluationOrder).toEqual(['late', 'early']);
   });
 
   test('refuses questions that decide each other, through an option too', () => {
@@ -45,92 +60,160 @@ describe('checkDefinition', () => {
     ).toEqual([]);
   });
 
-  test('refuses unknown questions and duplicate ids, all at once', () => {
+  test('refuses unknown questions and duplicate keys, all at once', () => {
     const issues = problemsOf([text('a'), text('a'), text('b', { showWhen: answerIs('gone', 1) })]);
-    expect(issues.map(({ code }) => code)).toEqual(['duplicateId', 'unknownQuestion']);
+    expect(issues.map(({ code }) => code)).toEqual(['duplicateKey', 'unknownQuestion']);
   });
 
-  const unnamed: Record<string, unknown> = {
-    'any answer': { field: 'value', operator: 'equals', value: 'x' },
-    'every question but one': { field: 'question.id', operator: 'notEquals', value: 'a' },
-    'one question or any value': {
-      any: [
-        { field: 'question.id', operator: 'equals', value: 'a' },
-        { field: 'value', operator: 'equals', value: 'x' },
+  const number = (key: string, type: ValueType = 'Int') =>
+    text(key, { type, input: type === 'IntRange' ? 'numberRange' : 'number' });
+  const range = number('players', 'IntRange');
+  const day = text('day', { type: 'Date', input: 'date' });
+  const days = text('days', { type: 'DateTimeRange', input: 'dateTimeRange' });
+  const refused: Record<string, [FormQuestion, Record<string, unknown>, string]> = {
+    'text as a date': [
+      text('a'),
+      { field: 'a', dateOperator: 'before', value: '2026-01-01' },
+      'compares a, a String, as a date',
+    ],
+    'text with a number': [
+      text('a'),
+      { field: 'seats', operator: 'equals', path: 'a' },
+      'compares seats, a Int, with a, a String',
+    ],
+    'a day with a range of moments': [
+      days,
+      { field: 'day', dateOperator: 'between', path: 'days' },
+      'compares day, a Date, with days, a DateTimeRange',
+    ],
+    'a number with a range by equals': [
+      range,
+      { field: 'seats', operator: 'equals', path: 'players' },
+      'compares with players, a range, by something other than between',
+    ],
+    'a number between one number': [
+      number('b1'),
+      { field: 'seats', operator: 'between', path: 'b1' },
+      'looks between b1, which is not a range',
+    ],
+    'inside an answer that has no parts': [
+      text('a'),
+      { field: 'a.city', operator: 'equals', value: 'x' },
+      'reads city inside a, a String',
+    ],
+  };
+  for (const [name, [asked, showWhen, message]] of Object.entries(refused))
+    test(`refuses to compare ${name}`, () => {
+      const questions = [
+        number('seats'),
+        day,
+        asked,
+        text('z', { showWhen: showWhen as Condition }),
+      ];
+      expect(problemsOf(questions)).toMatchObject([
+        {
+          code: 'invalidCondition',
+          message: `z: ${message}`,
+        },
+      ]);
+    });
+
+  test('lets a condition read either end of a range, and inside Json', () => {
+    const address = text('address', { type: 'Json', input: 'address' });
+    const showWhen = {
+      all: [
+        { field: 'players.0', operator: 'lessThanEquals', value: 16 },
+        { field: 'address.country', operator: 'equals', value: 'US' },
       ],
-    },
+    } as Condition;
+    expect(
+      problemsOf([range, address, text('b', { showWhen })], {}, { address: ['Json'] }),
+    ).toEqual([]);
+  });
+
+  test('lets a test inside a list read another answer', () => {
+    const lines = text('lines', { type: 'Json', input: 'lines' });
+    const showWhen = {
+      field: 'lines',
+      arrayOperator: 'any',
+      condition: { field: 'seats', operator: 'greaterThan', path: '$$.seats' },
+    } as Condition;
+    const questions = [text('b', { showWhen }), lines, number('seats')];
+    expect(problemsOf(questions, {}, { lines: ['Json'] })).toEqual([]);
+  });
+
+  test('refuses a condition on an option that is not offered', () => {
+    const plan = choice('plan', { a: undefined, b: undefined });
+    const extras = choice('extras', { gift: undefined }, several);
+    const showWhen = {
+      any: [
+        answered('plan', { operator: 'in', value: ['a', 'c'] }),
+        answered('extras', { operator: 'contains', value: 'wrap' }),
+        answered('extras', { operator: 'contains', value: 'gift' }),
+      ],
+    } as Condition;
+    expect(
+      problemsOf([plan, extras, text('b', { showWhen })]).map(({ message }) => message),
+    ).toEqual([
+      'b: looks for plan to be "c", which it does not offer',
+      'b: looks for extras to be "wrap", which it does not offer',
+    ]);
+  });
+
+  const invalid: Record<string, [Partial<FormQuestion>, string]> = {
+    'an input that does not suit the type': [
+      { type: 'Int' },
+      "text can't enter a Int without options",
+    ],
+    'an input that needs options': [
+      { input: 'radio' },
+      "radio can't enter a String without options",
+    ],
+    'an option of another type': [
+      { type: 'Int', input: 'select', options: [{ value: '3', label: '3' }] },
+      'option "3" is not a Int',
+    ],
+    'a type nobody knows': [{ type: 'choice' as never }, 'choice is not a type of answer'],
+    'other without options': [{ other: true }, 'only a String or String[] question with options'],
+    'a key with a position in it': [{ key: 'players.0' }, 'its key must be names'],
+    'a key that is a prototype': [{ key: '__proto__' }, 'its key must be names'],
   };
-  for (const [name, condition] of Object.entries(unnamed))
-    test(`refuses a condition on ${name}`, () => {
-      const showWhen = { field: 'answers', arrayOperator: 'any', condition } as Condition;
-      const [issue] = problemsOf([text('a'), text('b', { showWhen })]);
-      expect(issue).toMatchObject({ code: 'invalidCondition', questionId: 'b' });
+  for (const [name, [rest, message]] of Object.entries(invalid))
+    test(`refuses ${name}`, () => {
+      const [issue] = problemsOf([text('a', rest)]);
+      expect(issue).toMatchObject({
+        code: 'invalidQuestion',
+        message: expect.stringContaining(message),
+      });
     });
 
-  const refusedReads: Record<string, unknown> = {
-    'the answers a second time inside a row': {
-      field: 'answers',
-      arrayOperator: 'any',
-      condition: {
-        all: [
-          { field: 'question.id', operator: 'equals', value: 'a' },
-          { field: 'value', operator: 'equals', path: '$$.answers.0.value' },
-        ],
-      },
-    },
-    'a window of the answers': { ...(answerIs('a', 'x') as object), take: 1 },
-    'every answer': { ...(answerIs('a', 'x') as object), arrayOperator: 'all' },
-    'a question id read as a number': {
-      field: 'answers',
-      arrayOperator: 'any',
-      condition: { field: 'question.id', operator: 'equals', value: '1', coerceType: 'Int' },
-    },
-  };
-  for (const [name, showWhen] of Object.entries(refusedReads))
-    test(`refuses a condition that reads ${name}`, () => {
-      const [issue] = problemsOf([text('a'), text('b', { showWhen: showWhen as Condition })]);
-      expect(issue).toMatchObject({ code: 'invalidCondition', questionId: 'b' });
-    });
+  test('takes an input of your own for the types you give it', () => {
+    const price = text('price', { type: 'Decimal', input: 'currency' });
+    expect(problemsOf([price], {}, { currency: ['Decimal'] })).toEqual([]);
+    expect(problemsOf([price], {}, { currency: ['Int'] })).toHaveLength(1);
+  });
 
-  test('refuses to compare a question that is not a date as one', () => {
-    const early = answered('a', { dateOperator: 'before', value: '2026-01-01' } as never);
-    const [issue] = problemsOf([text('a'), text('b', { showWhen: early })]);
-    expect(issue?.message).toContain('compares a, a text question, as a date');
-    const date: FormQuestion = { questionId: 'a', kind: 'date', label: 'a' };
-    expect(problemsOf([date, text('b', { showWhen: early })])).toEqual([]);
+  test('refuses a question inside the answer of another', () => {
+    expect(problemsOf([text('address'), text('address.city')])[0]?.message).toBe(
+      'address.city is inside the answer to address',
+    );
   });
 
   test('refuses a binding nobody filled', () => {
-    const showWhen = answered('a', { operator: 'equals', bind: 'limit' } as never);
+    const showWhen = answered('a', { operator: 'equals', bind: 'limit' });
     const [issue] = problemsOf([text('a'), text('b', { showWhen })]);
     expect(issue?.message).toContain('leaves limit unfilled');
   });
 
-  test('refuses a question path that the answer would overwrite', () => {
-    expect(() => checkDefinition({ id: 'form', questions: [], questionPath: 'value.id' })).toThrow(
-      'questionPath starts at value',
-    );
-  });
-
-  test('refuses one test that compares an answer with the context', () => {
-    const overLimit = answered('a', {
-      operator: 'greaterThan',
-      path: 'tenant:Organization.limit',
-    } as never);
-    const [issue] = problemsOf([text('a'), text('b', { showWhen: overLimit })]);
-    expect(issue?.message).toBe('b: compares an answer with the context in one test');
-  });
-
-  test('refuses an answer read by position', () => {
-    const showWhen = { field: 'answers.0.value', operator: 'equals', value: 'x' } as Condition;
-    expect(problemsOf([text('a'), text('b', { showWhen })])[0]?.code).toBe('invalidCondition');
-  });
-
   test('validates conditions in the lens, bridged to who is acting', () => {
+    const questions = [
+      choice('plan', { a: undefined, b: undefined }),
+      number('configuration.rounds'),
+    ];
     const lens = {
       parent: createLens({
         maps: {
-          form: formFieldMap,
+          form: questionsToFieldMap(questions),
           actor: {
             models: {
               User: {
@@ -145,27 +228,28 @@ describe('checkDefinition', () => {
         bridges: [
           {
             endpoints: [
-              { fieldMap: 'form', model: 'FormAnswers' },
+              { fieldMap: 'form', model: 'Form' },
               { fieldMap: 'actor', model: 'User' },
             ],
             cardinality: 'oneToOne',
           },
         ],
         mapName: 'form',
-        model: 'FormAnswers',
+        model: 'Form',
       }),
       root: {
         relations: {
           'actor:User': { picks: ['role'] },
-          answers: { relations: { question: { sources: { id: { label: 'label' } } } } },
+          configuration: {},
         },
       },
     };
-    const reads = (field: string) =>
-      text('b', { showWhen: { field, operator: 'equals', value: 'x' } as Condition });
-    expect(
-      problemsOf([text('a', { showWhen: answerIs('b', 'x') }), reads('actor:User.role')], { lens }),
-    ).toEqual([]);
-    expect(problemsOf([reads('actor:User.salary')], { lens })[0]?.code).toBe('invalidCondition');
+    const problems = (field: string, value: unknown) =>
+      problemsOf([...questions, text('z', { showWhen: answerIs(field, value) })], { lens }).length;
+    expect(problems('actor:User.role', 'x')).toBe(0);
+    expect(problems('plan', 'a')).toBe(0);
+    expect(problems('configuration.rounds', 5)).toBe(0);
+    expect(problems('configuration.rounds', 'five')).toBe(1);
+    expect(problems('actor:User.salary', 5)).toBe(1);
   });
 });

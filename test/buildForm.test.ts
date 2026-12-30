@@ -11,6 +11,12 @@ const build = (questions: FormQuestion[], organization: Record<string, unknown>)
     context: { 'tenant:Organization': organization },
   });
 
+const overCapacity = answered('seats', {
+  operator: 'greaterThan',
+  path: 'tenant:Organization.capacity',
+});
+const seats = text('seats', { type: 'Int', input: 'number' });
+
 describe('buildForm', () => {
   const questions = [
     checkbox('wholesale'),
@@ -35,11 +41,7 @@ describe('buildForm', () => {
 
   test('leaves out what can never show', () => {
     const form = build(questions, { tier: 'free' });
-    expect(form.questions.map(({ questionId }) => questionId)).toEqual([
-      'wholesale',
-      'coupon',
-      'delivery',
-    ]);
+    expect(form.questions.map(({ key }) => key)).toEqual(['wholesale', 'coupon', 'delivery']);
     expect(JSON.stringify(form)).not.toContain('drone');
   });
 
@@ -48,20 +50,18 @@ describe('buildForm', () => {
       text('reason', { showWhen: answerIs('band', 'L7') }),
       text('band', { showWhen: isTier('internal') }),
       text('followUp', { showWhen: answered('reason', { operator: 'exists' }) }),
-      text('general', { showWhen: answered('band', { operator: 'exists' }, 'none') }),
+      text('general', { showWhen: answered('band', { operator: 'notExists' }) }),
       choice('plan', { a: isTier('internal'), b: answerIs('band', 'L7') }),
     ];
     const form = build(chain, { tier: 'free' });
-    expect(form.questions).toEqual([
-      { questionId: 'general', kind: 'text', label: 'general', showWhen: true },
-    ]);
+    expect(form.questions).toEqual([text('general', { showWhen: true })]);
     expect(form.evaluationOrder).toEqual(['general']);
   });
 
   test('works out what is required, from questions in any order', () => {
     const required = [
       text('a', { requiredWhen: isTier('free') }),
-      text('b', { requiredWhen: answered('c', { operator: 'exists' }, 'none') }),
+      text('b', { requiredWhen: answered('c', { operator: 'notExists' }) }),
       text('c', { showWhen: isTier('internal') }),
     ];
     const form = build(required, { tier: 'free' });
@@ -91,4 +91,37 @@ describe('buildForm', () => {
       const form = build([question], { tier: 'free', trialEndsOn: '' });
       expect(displayForm({ form, draft: { b: 'x' } }).answers).toEqual(answers as never);
     });
+
+  test('keeps only the context value an answer is compared with', () => {
+    const questions = [seats, text('why', { showWhen: overCapacity })];
+    const form = build(questions, { capacity: 24, tier: 'pro' });
+    expect(form.context).toEqual({ 'tenant:Organization': { capacity: 24 } });
+    expect(displayForm({ form, draft: { seats: 30, why: 'x' } }).answers).toEqual({
+      seats: 30,
+      why: 'x',
+    });
+    expect(displayForm({ form, draft: { seats: 24, why: 'x' } }).answers).toEqual({ seats: 24 });
+  });
+
+  test('drops that value with the question that read it', () => {
+    const showWhen = { all: [isTier('pro'), overCapacity] };
+    expect(
+      build([seats, text('why', { showWhen })], { capacity: 24, tier: 'free' }).context,
+    ).toEqual({});
+  });
+
+  test('still builds when a condition looks for an option that is gone', () => {
+    const questions = [
+      choice('plan', { a: undefined, b: undefined }),
+      text('why', { showWhen: answerIs('plan', 'retired') }),
+    ];
+    const form = build(questions, {});
+    expect(displayForm({ form, draft: { plan: 'a', why: 'x' } }).answers).toEqual({ plan: 'a' });
+  });
+
+  test('refuses a context that is not named by map:Model', () => {
+    expect(() =>
+      buildForm({ definition: { id: 'form', questions: [] }, context: { user: {} } }),
+    ).toThrow('name the context by map:Model');
+  });
 });

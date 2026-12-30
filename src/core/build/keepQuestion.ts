@@ -8,7 +8,7 @@ export const keepQuestion = (
   apply: (condition: Condition) => Condition,
 ): FormQuestion | undefined => {
   const shown = keepIfShown(question, apply);
-  if (!shown || !('options' in shown)) return shown;
+  if (!shown?.options) return shown;
   const options = shown.options.flatMap((option) => keepIfShown(option, apply) ?? []);
   return options.length > 0 ? { ...shown, options } : undefined;
 };

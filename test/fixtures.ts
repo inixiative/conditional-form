@@ -1,53 +1,48 @@
 import type { Condition } from '@inixiative/json-rules';
-import type { ChoiceQuestion, DisplayedForm, FormQuestion } from '../src';
+import type { DisplayedForm, FormQuestion } from '../src';
 
-type Test = { operator: string; value?: unknown };
+export const answered = (key: string, test: Record<string, unknown>): Condition =>
+  ({ field: key, ...test }) as Condition;
 
-export const answered = (questionId: string, test: Test, arrayOperator = 'any'): Condition =>
-  ({
-    field: 'answers',
-    arrayOperator,
-    condition: {
-      all: [
-        { field: 'question.id', operator: 'equals', value: questionId },
-        { field: 'value', ...test },
-      ],
-    },
-  }) as Condition;
-
-export const answerIs = (questionId: string, value: unknown): Condition =>
-  answered(questionId, { operator: 'equals', value });
+export const answerIs = (key: string, value: unknown): Condition =>
+  answered(key, { operator: 'equals', value });
 
 export const organizationIs = (field: string, value: unknown): Condition =>
-  ({ field: `tenant:Organization.${field}`, operator: 'equals', value }) as Condition;
+  answerIs(`tenant:Organization.${field}`, value);
 
-export const text = (questionId: string, rest: Partial<FormQuestion> = {}): FormQuestion =>
-  ({ questionId, kind: 'text', label: questionId, ...rest }) as FormQuestion;
-
-export const checkbox = (questionId: string, rest: Partial<FormQuestion> = {}): FormQuestion =>
-  ({ questionId, kind: 'boolean', label: questionId, ...rest }) as FormQuestion;
-
-export const choice = (
-  questionId: string,
-  options: Record<string, Condition | undefined>,
-  rest: Partial<ChoiceQuestion> = {},
-): ChoiceQuestion => ({
-  questionId,
-  kind: 'choice',
-  label: questionId,
-  options: Object.entries(options).map(([optionId, showWhen]) => ({
-    optionId,
-    label: optionId,
-    ...(showWhen !== undefined && { showWhen }),
-  })),
+export const text = (key: string, rest: Partial<FormQuestion> = {}): FormQuestion => ({
+  key,
+  type: 'String',
+  input: 'text',
+  label: key,
   ...rest,
 });
 
-export const questionIn = <Question extends { questionId: string }>(
+export const checkbox = (key: string, rest: Partial<FormQuestion> = {}): FormQuestion =>
+  text(key, { type: 'Boolean', input: 'checkbox', ...rest });
+
+export const choice = (
+  key: string,
+  options: Record<string, Condition | undefined>,
+  rest: Partial<FormQuestion> = {},
+): FormQuestion =>
+  text(key, {
+    input: 'select',
+    options: Object.entries(options).map(([value, showWhen]) => ({
+      value,
+      label: value,
+      ...(showWhen !== undefined && { showWhen }),
+    })),
+    ...rest,
+  });
+
+export const several = { type: 'String[]', input: 'checkboxes' } as const;
+
+export const questionIn = <Question extends { key: string }>(
   form: DisplayedForm<Question>,
-  questionId: string,
+  key: string,
 ): Question => {
-  const question = form.questions.find((each) => each.questionId === questionId);
-  if (!question) throw new Error(`no question ${questionId}`);
+  const question = form.questions.find((each) => each.key === key);
+  if (!question) throw new Error(`no question ${key}`);
   return question;
 };

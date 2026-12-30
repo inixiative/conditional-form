@@ -4,22 +4,23 @@ import type { DisplayedQuestion, Holds, WorkedOutQuestion } from './types';
 
 export const displayQuestion = (
   question: FormQuestion,
-  { invalidType, ...workedOut }: WorkedOutQuestion,
+  { problem, ...workedOut }: WorkedOutQuestion,
   holds: Holds,
 ): DisplayedQuestion => {
-  const { questionId, kind, label, description, requiredWhen } = question;
+  const { key, type, input, label, description, requiredWhen } = question;
   const shown = workedOut.status === 'shown';
   const required = shown && requiredWhen !== undefined && holds(requiredWhen);
-  const code = findIssue({ value: workedOut.value, invalidType, required });
+  const code = findIssue({ value: workedOut.value, problem, required });
   return {
     ...workedOut,
-    questionId,
-    kind,
+    key,
+    type,
+    input,
     label,
     ...(description !== undefined && { description }),
     shown,
     required,
     valid: !code,
-    issues: code ? [{ questionId, code }] : [],
+    issues: code ? [{ key, code }] : [],
   } as DisplayedQuestion;
 };
