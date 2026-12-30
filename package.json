@@ -1,69 +1,66 @@
 {
   "name": "@inixiative/conditional-form",
   "version": "0.2.0",
-  "description": "Dynamic form generation with conditional logic",
-  "author": "Inixiative",
+  "description": "Headless conditional forms on @inixiative/json-rules: which questions and options show, what is required, and which answers are sent",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "NODE_ENV=development bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "check:all": "bun run typecheck && bun run lint && bun run test",
+    "check": "inixiative-config bounded -- bun run check:all",
+    "prepublishOnly": "bun run check && bun run build",
+    "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then root=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\"; if [ -x \"$root/node_modules/.bin/lefthook\" ]; then (cd \"$root\" && ./node_modules/.bin/lefthook install); fi; fi && if git rev-parse --git-dir >/dev/null 2>&1 && [ -x node_modules/.bin/inixiative-config ]; then bun ./node_modules/.bin/inixiative-config standards; fi"
+  },
+  "keywords": [
+    "json-rules",
+    "conditional-form",
+    "headless",
+    "forms"
+  ],
+  "author": "Aron Greenspan",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/inixiative/conditional-form.git"
   },
-  "bugs": {
-    "url": "https://github.com/inixiative/conditional-form/issues"
-  },
-  "homepage": "https://github.com/inixiative/conditional-form#readme",
-  "keywords": [
-    "react",
-    "forms",
-    "conditional",
-    "dynamic",
-    "form-builder",
-    "typescript",
-    "conditional-logic"
-  ],
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    },
-    "./react": {
-      "types": "./dist/react.d.ts",
-      "import": "./dist/react.js",
-      "require": "./dist/react.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     }
   },
-  "files": [
-    "dist",
-    "src",
-    "docs/visualizations",
-    "TESTING.md"
-  ],
-  "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
-    "test": "bun test",
-    "prepublishOnly": "bun run build"
-  },
-  "devDependencies": {
-    "@types/bun": "latest",
-    "@types/react": "^19.1.8",
-    "@types/react-dom": "^19.1.6",
-    "tsup": "^8.5.0",
-    "typescript": "6.0.3"
+  "dependencies": {
+    "es-toolkit": "^1.54.0"
   },
   "peerDependencies": {
-    "typescript": ">=6.0.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
-  },
-  "dependencies": {
     "@inixiative/globals": "^0.1.0",
-    "@inixiative/json-rules": "^4.15.6",
-    "es-toolkit": "^1.54.0"
-  }
+    "@inixiative/json-rules": "^4.17.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.2",
+    "@inixiative/config": "^0.5.348",
+    "@inixiative/globals": "^0.1.1",
+    "@inixiative/json-rules": "^4.17.0",
+    "@types/bun": "1.4.4",
+    "lefthook": "2.1.9",
+    "tsup": "8.5.1",
+    "typescript": "6.0.3"
+  },
+  "packageManager": "bun@1.4.4"
 }

@@ -1,0 +1,4 @@
+{
+  "extends": ["@inixiative/config/biome/base.json", "@inixiative/config/biome/react.json"],
+  "plugins": ["./biome/no-object-from-entries.grit"]
+}
