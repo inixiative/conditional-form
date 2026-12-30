@@ -28,6 +28,7 @@ export type {
   QuestionIssue,
 } from './core/display/types';
 export { answersToRecord } from './core/shared/answersToRecord';
+export { pickOf } from './core/shared/pickOf';
 export type {
   Answers,
   AnswerValue,

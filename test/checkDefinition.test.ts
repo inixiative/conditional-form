@@ -96,6 +96,57 @@ describe('checkDefinition', () => {
       { field: 'seats', operator: 'between', path: 'b1' },
       'looks between b1, which is not a range',
     ],
+    'an answer with a pattern from another': [
+      text('a'),
+      { field: 'day', operator: 'matches', path: 'a' },
+      'takes its pattern from the answer to a',
+    ],
+    'an answer with a list that is not one': [
+      text('a'),
+      { field: 'a', operator: 'in', path: 'a' },
+      'looks in a, which is not a list',
+    ],
+    'text as a list': [
+      text('a'),
+      { field: 'a', arrayOperator: 'notEmpty' },
+      'reads a, a String, as a list',
+    ],
+    'the sum of words': [
+      text('a', { type: 'String[]', input: 'tags' }),
+      { field: 'a', aggregate: { mode: 'sum' }, operator: 'greaterThan', value: 1 },
+      'adds up a, a String[], which has no numbers',
+    ],
+    'a range as one date': [
+      text('a', { type: 'DateRange', input: 'dateRange' }),
+      { field: 'a', dateOperator: 'before', value: '2026-01-01' },
+      'compares a, a range, as one date; read an end of it, such as a.0',
+    ],
+    'moments as text': [
+      text('a', { type: 'DateTime', input: 'dateTime' }),
+      { field: 'a', operator: 'lessThan', value: '2026-01-01T00:00:00Z' },
+      'compares a DateTime by lessThan, which reads it as text; use dateOperator',
+    ],
+    'the rows of the context with an answer': [
+      text('a'),
+      {
+        field: 'actor:User.orders',
+        aggregate: { mode: 'sum', field: 'total' },
+        operator: 'greaterThan',
+        path: 'seats',
+      },
+      'compares a list with the context and an answer in one test',
+    ],
+    'the context inside a list': [
+      text('a', { type: 'String[]', input: 'tags' }),
+      {
+        field: 'a',
+        aggregate: { mode: 'pick' },
+        take: 1,
+        condition: { field: '$$.actor:User.isAdmin', operator: 'equals', value: true },
+        operator: 'exists',
+      },
+      'compares a list with the context and an answer in one test',
+    ],
     'inside an answer that has no parts': [
       text('a'),
       { field: 'a.city', operator: 'equals', value: 'x' },
@@ -129,6 +180,15 @@ describe('checkDefinition', () => {
     expect(
       problemsOf([range, address, text('b', { showWhen })], {}, { address: ['Json'] }),
     ).toEqual([]);
+  });
+
+  test('lets an answer say how many days ago', () => {
+    const showWhen = {
+      field: 'day',
+      dateOperator: 'before',
+      value: { ago: { days: { path: 'seats' } } },
+    } as Condition;
+    expect(problemsOf([day, number('seats'), text('b', { showWhen })])).toEqual([]);
   });
 
   test('lets a test inside a list read another answer', () => {
@@ -177,6 +237,8 @@ describe('checkDefinition', () => {
     'other without options': [{ other: true }, 'only a String or String[] question with options'],
     'a key with a position in it': [{ key: 'players.0' }, 'its key must be names'],
     'a key that is a prototype': [{ key: '__proto__' }, 'its key must be names'],
+    'a key every object has': [{ key: 'toString.y' }, 'its key must be names'],
+    'a key that is a scope': [{ key: '$.b' }, 'its key must be names'],
   };
   for (const [name, [rest, message]] of Object.entries(invalid))
     test(`refuses ${name}`, () => {

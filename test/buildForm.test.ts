@@ -103,6 +103,27 @@ describe('buildForm', () => {
     expect(displayForm({ form, draft: { seats: 24, why: 'x' } }).answers).toEqual({ seats: 24 });
   });
 
+  test('refuses to compare an answer with an object of the context', () => {
+    const showWhen = answered('why', { operator: 'equals', path: 'tenant:Organization.owner' });
+    const questions = [text('why'), text('b', { showWhen })];
+    expect(() => build(questions, { owner: { name: 'x', salary: 9 } })).toThrow(
+      'name a field of it',
+    );
+  });
+
+  test('gives the server and the browser the same context value', () => {
+    const at = new Date('2026-01-01T10:00:00Z');
+    const showWhen = answered('when', {
+      dateOperator: 'onOrAfter',
+      path: 'tenant:Organization.at',
+    });
+    const when = text('when', { type: 'DateTime', input: 'dateTime' });
+    const form = build([when, text('why', { showWhen })], { at });
+    expect(form.context).toEqual(JSON.parse(JSON.stringify(form.context)));
+    const draft = { when: '2026-01-01T10:00:00Z', why: 'x' };
+    expect(displayForm({ form, draft }).answers).toEqual(draft);
+  });
+
   test('drops that value with the question that read it', () => {
     const showWhen = { all: [isTier('pro'), overCapacity] };
     expect(

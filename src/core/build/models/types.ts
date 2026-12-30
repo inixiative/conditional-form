@@ -11,7 +11,7 @@ export type ModelRows = Readonly<Record<string, readonly Row[]>>;
  *  questions ask for the model it leads to. */
 export type RelationTarget = string | { relation: string; key: string };
 
-/** A question whose options are the rows of a model. A row's `conditions` say when it is offered. */
+/** A question whose options are the rows of a model, picked by id. A row's `conditions` say when it is offered. */
 export type ModelQuestion = Omit<FormQuestion, 'options' | 'other'> & {
   /** By `map:Model`. */
   model: string;
@@ -56,8 +56,8 @@ export type FormConfig = {
    *  `requiredWhen` and `other`. Those attached to the form come first, in the order of the form's
    *  junction rows, whose `description` and `requiredWhen` replace the question's. */
   questions?: AttachedModel;
-  /** A model whose rows are the options of those questions, one question each: `value`, `label` and
-   *  `description`. */
+  /** A model whose rows are the options of those questions, one question each: `label`, and any of
+   *  `value` and `description`. Picking one answers with its id. */
   options?: AttachedModel;
 };
 

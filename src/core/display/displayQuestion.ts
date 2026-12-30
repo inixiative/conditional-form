@@ -10,7 +10,7 @@ export const displayQuestion = (
   const { key, type, input, label, description, requiredWhen } = question;
   const shown = workedOut.status === 'shown';
   const required = shown && requiredWhen !== undefined && holds(requiredWhen);
-  const code = findIssue({ value: workedOut.value, problem, required });
+  const code = findIssue({ type, value: workedOut.value, problem, required });
   return {
     ...workedOut,
     key,

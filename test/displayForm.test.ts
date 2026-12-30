@@ -226,6 +226,57 @@ describe('displayForm', () => {
     });
   });
 
+  test('picks an option by its id, and by its value when it has none', () => {
+    const plan = text('plan', {
+      input: 'select',
+      options: [
+        { id: 'opt-1', value: 5, label: 'Five' },
+        { value: 'none', label: 'None' },
+      ],
+    });
+    const questions = [plan, text('why', { showWhen: answerIs('plan', 'opt-1') })];
+    const pick = (value: unknown) => display(questions, { plan: value, why: 'x' }).answers;
+    expect(pick('opt-1')).toEqual({ plan: 'opt-1', why: 'x' });
+    expect(pick('none')).toEqual({ plan: 'none' });
+    expect(pick(5)).toEqual({});
+  });
+
+  const breaking: Record<string, [Condition, unknown]> = {
+    'text read as a date': [
+      answered('meta.when', { dateOperator: 'before', value: '2026-01-01' }),
+      { when: 'soon' },
+    ],
+    'one value read as a list': [
+      answered('meta', { arrayOperator: 'any', condition: { field: '$', operator: 'exists' } }),
+      5,
+    ],
+    'one value read as a range': [answered('seats', { operator: 'between', path: 'meta' }), 'x'],
+  };
+  for (const [name, [showWhen, meta]] of Object.entries(breaking))
+    test(`a draft can't stop the form with ${name}`, () => {
+      const questions = [ofType('meta', 'Json'), ofType('seats', 'Int'), text('b', { showWhen })];
+      expect(display(questions, { meta, seats: 3, b: 'x' }).answers).toEqual({
+        meta,
+        seats: 3,
+      } as never);
+    });
+
+  test('reads the clock it is given, and the current time without one', () => {
+    const showWhen = answered('day', { dateOperator: 'before', value: { ago: { days: 3 } } });
+    const questions = [ofType('day', 'Date'), text('b', { showWhen })];
+    const form = buildForm({ definition: { id: 'form', questions }, context: {} });
+    const draft = { day: '2020-01-01', b: 'x' };
+    const checkOptions = { now: new Date('2020-01-02T00:00:00Z') };
+    expect(displayForm({ form, draft }).answers).toEqual(draft);
+    expect(displayForm({ form, draft, checkOptions }).answers).toEqual({ day: '2020-01-01' });
+  });
+
+  test('false and an empty list are answers to a Json question', () => {
+    const questions = [{ ...ofType('a', 'Json'), requiredWhen: true }];
+    expect(display(questions, { a: false })).toMatchObject({ valid: true, answers: { a: false } });
+    expect(display(questions, { a: [] })).toMatchObject({ valid: true, answers: { a: [] } });
+  });
+
   test('puts an answer where its key says, for conditions and for the record', () => {
     const questions = [
       text('note', { showWhen: answerIs('configuration.rounds', 5) }),
@@ -248,13 +299,6 @@ describe('displayForm', () => {
         why: 'x',
       });
     });
-
-  test('ignores what a draft inherits', () => {
-    expect(display([text('constructor'), text('toString')], {})).toMatchObject({
-      answers: {},
-      valid: true,
-    });
-  });
 });
 
 const seeded = (seed: number) => () => {

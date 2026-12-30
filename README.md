@@ -19,8 +19,8 @@ const definition: FormDefinition = {
       label: 'Category',
       requiredWhen: true,
       options: [
-        { value: 'league', label: 'League' },
-        { value: 'tournament', label: 'Tournament' },
+        { id: 'league', label: 'League' },
+        { id: 'tournament', label: 'Tournament' },
       ],
     },
     { key: 'players', type: 'IntRange', input: 'numberRange', label: 'Players' },
@@ -39,6 +39,7 @@ const form = buildForm({ definition, context: { 'actor:User': user } });
 
 - **`key`** is where the answer goes. Conditions read it by the same name.
 - **`type`** is what the answer is, and **`input`** is how it is entered. The two must suit each other.
+- **An option is picked by its `id`.** That is what the draft, the conditions and the answers hold, so renaming an option breaks nothing. An option without an `id` is picked by its `value`. `pickOf(option)` gives whichever it is. The pick must be of the question's `type`.
 - **`showWhen`** goes on a question or on one option. **`requiredWhen`** goes on a question; `true` means always.
 - **`other: true`** adds an option `other`, and a required text question at `<key>Other` for when it is picked.
 - **Questions can be decided by later ones.** `buildForm` works out the order.
@@ -64,7 +65,9 @@ Name an input of your own in the definition's `customInputs`, with the types it 
 { field: 'seats', operator: 'between', path: 'players' }
 ```
 
-**An unanswered question is not equal to anything**, so `notEquals` is true for it.
+Compare a `DateTime` with `dateOperator`, never `operator`: the same moment can be written with different offsets. A relative date such as `{ ago: { days: 3 } }` reads the current time, or `checkOptions.now`.
+
+**An unanswered question is not equal to any value**, so `notEquals` is true for it. Two unanswered questions are equal to each other: add an `exists` test when you compare one with another.
 
 **When a form is saved**, call `checkDefinition(definition, { lens })`. It throws a `FormDefinitionError` listing the problems: questions that decide each other, a condition on a question or an option that isn't there, types that can't be compared, and anything your lens doesn't allow a condition to read. `questionsToFieldMap` makes the answers' field map to build that lens from.
 
@@ -104,7 +107,7 @@ const { questions, unreachable } = modelsToQuestions({
 const definition = { id: 'event', questions: [...questions, ...writtenByHand] };
 ```
 
-- **`models`** each become a question whose options are the rows. `dependsOn` names relations, or bridges: a template is offered when its category is picked.
+- **`models`** each become a question whose options are the rows, picked by id. `dependsOn` names relations, or bridges: a template is offered when its category is picked.
 - **`formJunction`** attaches questions and options to this form. Load one form's rows, in order. A row can replace the question's `description` and `requiredWhen`.
 - **`junction`** attaches them to what is picked: these questions belong to that template. An axis is `{ field, fkMap }` (a foreign key per model), `{ field, id }` (one id column) or `{ relation }`. Everything one row points at must be picked. Any one row is enough.
 - **Either junction can be left out.** Without both, every row is in the form.
@@ -113,7 +116,7 @@ const definition = { id: 'event', questions: [...questions, ...writtenByHand] };
 - **An option belongs to one question.**
 - **`unreachable`** lists the rows that no answer can bring in.
 
-Rows of questions need the columns `key`, `type`, `input` and `label`; rows of options need `value` and `label`. If yours are named differently, map them first, or write the questions by hand: the result is the same `FormQuestion`.
+Rows of questions need the columns `key`, `type`, `input` and `label`; rows of options need `label`. An option's `value` is carried along, for you to look up by the id that was picked. If yours are named differently, map them first, or write the questions by hand: the result is the same `FormQuestion`.
 
 ## Start from earlier answers
 
@@ -145,6 +148,7 @@ Call it on every change. The draft is never changed. `answersToRecord(answers)` 
 | A pick that is no longer offered | Counts as unanswered, and returns if the option does. |
 | `Boolean` | Always true or false. When required, it must be true. |
 | A range with one end | Not sent, and reported as `invalidRange`. |
+| A condition that an answer breaks, such as text where it reads a date | Doesn't hold. |
 
 ## On submit
 

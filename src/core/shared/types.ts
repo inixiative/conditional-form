@@ -34,13 +34,20 @@ export type Answers = Record<string, AnswerValue>;
 
 export type OptionValue = string | number;
 
+/** Picking an option answers with its `id`. One without an `id` answers with its `value`. */
 export type QuestionOption = {
-  value: OptionValue;
   label: string;
   description?: string;
   /** When the option is offered. Absent: always. */
   showWhen?: Condition;
-};
+} & (
+  | {
+      id: OptionValue;
+      /** What the option stands for, for you to look up by its `id`. */
+      value?: JsonValue;
+    }
+  | { id?: undefined; value: OptionValue }
+);
 
 export type BuiltInInput =
   | 'text'

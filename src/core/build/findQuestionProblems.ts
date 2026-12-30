@@ -1,10 +1,11 @@
 import { isOfType } from '../shared/isOfType';
+import { pickOf } from '../shared/pickOf';
 import type { FormQuestion } from '../shared/types';
 import { singleTypeOf } from '../shared/typeTraits';
 import { INPUTS } from './inputs';
 import type { FormDefinition } from './types';
 
-const KEY = /^(?!\d+(\.|$))[\w$-]+(\.(?!\d+(\.|$))[\w$-]+)*$/;
+const KEY = /^(?!\d+(\.|$))[\w-]+(\.(?!\d+(\.|$))[\w-]+)*$/;
 
 /** What is wrong with a question itself, its conditions aside. */
 export const findQuestionProblems = (
@@ -12,7 +13,7 @@ export const findQuestionProblems = (
   customInputs: FormDefinition['customInputs'] = {},
 ): string[] => {
   const { key, type, input, options, other } = question;
-  if (!KEY.test(key) || key.split('.').includes('__proto__'))
+  if (!KEY.test(key) || key.split('.').some((name) => name in Object.prototype))
     return ['its key must be names joined by dots, such as configuration.rounds'];
   if (!Object.hasOwn(INPUTS, type)) return [`${type} is not a type of answer`];
 
@@ -24,8 +25,8 @@ export const findQuestionProblems = (
     problems.push(
       `${input} can't enter a ${type} ${options ? 'with' : 'without'} options${suited.length > 0 ? `; use ${suited.join(' or ')}` : ''}`,
     );
-  for (const { value } of options ?? [])
-    if (!isOfType(singleTypeOf(type), value))
-      problems.push(`option ${JSON.stringify(value)} is not a ${singleTypeOf(type)}`);
+  for (const pick of (options ?? []).map(pickOf))
+    if (!isOfType(singleTypeOf(type), pick))
+      problems.push(`option ${JSON.stringify(pick)} is not a ${singleTypeOf(type)}`);
   return problems;
 };

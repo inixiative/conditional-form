@@ -1,4 +1,5 @@
 import type { LensFieldMap } from '@inixiative/json-rules';
+import { pickOf } from '../shared/pickOf';
 import type { FormQuestion } from '../shared/types';
 import { isListType, isRangeType, singleTypeOf } from '../shared/typeTraits';
 import { addOtherQuestions } from './addOtherQuestions';
@@ -12,7 +13,8 @@ const questionToField = ({ type, options }: FormQuestion): Fields[string] => {
     kind: 'scalar',
     type: single === 'Date' ? 'DateTime' : single,
     isList: isListType(type),
-    ...(options && single === 'String' && { values: options.map(({ value }) => String(value)) }),
+    ...(options &&
+      single === 'String' && { values: options.map((option) => String(pickOf(option))) }),
   };
 };
 

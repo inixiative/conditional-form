@@ -1,5 +1,5 @@
-import type { Condition } from '@inixiative/json-rules';
-import type { FormQuestion, QuestionOption } from '../../shared/types';
+import { type Condition, orCondition } from '@inixiative/json-rules';
+import type { FormQuestion, OptionValue, QuestionOption } from '../../shared/types';
 import { combineConditions } from './combineConditions';
 import { findModel } from './findModel';
 import { findRelation } from './findRelation';
@@ -34,17 +34,14 @@ export const modelToQuestion = (
       dependsOn.map((dependency) => {
         if (typeof dependency === 'string' || 'relation' in dependency)
           return relatedIsPicked(row, dependency);
-        const possible = dependency.any
-          .map((each) => relatedIsPicked(row, each))
-          .filter((condition) => condition !== false);
-        return possible.length > 0 ? { any: possible } : false;
+        return orCondition(dependency.any.map((each) => relatedIsPicked(row, each)));
       }),
     );
     if (related === false)
       unreachable.push({ model: name, id, reason: 'what it depends on is not in the form' });
     const showWhen = combineConditions([related, row.conditions as Condition]);
     return {
-      value: id as QuestionOption['value'],
+      id: id as OptionValue,
       label: String(readColumn(model, row, optionLabel)),
       ...(showWhen !== undefined && { showWhen }),
     };
