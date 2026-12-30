@@ -1,12 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { Condition } from '@inixiative/json-rules';
 import { composeForm, type FormQuestion, type Question } from '../src';
-
-const is = (field: string, value: string | boolean): Condition => ({
-  field,
-  operator: 'equals',
-  value,
-});
+import { answerIs as is } from './fixtures';
 
 const rounds: Question = {
   key: 'configuration.rounds',

@@ -2,26 +2,27 @@ import type { ComposedQuestion } from '../shared/types';
 import { listAnswersRead } from './listAnswersRead';
 import { listShowConditions } from './listShowConditions';
 
-/** The keys, each after the ones that decide it. Throws when questions decide each other. */
-export const orderQuestions = (questions: readonly ComposedQuestion[]): string[] => {
-  const questionsByKey = new Map(questions.map((question) => [question.key, question]));
-  const keys = new Set(questionsByKey.keys());
-  const order = new Set<string>();
+/** The questions, each after the ones that decide it. Throws when questions decide each other. */
+export const orderQuestions = (questions: readonly ComposedQuestion[]): ComposedQuestion[] => {
+  const byKey = new Map(questions.map((question) => [question.key, question]));
+  const ordered = new Set<ComposedQuestion>();
   const path: string[] = [];
 
-  const visit = (key: string): void => {
-    if (order.has(key)) return;
+  const visit = (question: ComposedQuestion): void => {
+    if (ordered.has(question)) return;
+    const { key } = question;
     const start = path.indexOf(key);
     if (start >= 0)
       throw new Error(
         `questions decide each other: ${[...path.slice(start), key].join(' reads ')}`,
       );
     path.push(key);
-    for (const condition of listShowConditions(questionsByKey.get(key) as ComposedQuestion))
-      listAnswersRead(condition, keys).forEach(visit);
+    for (const condition of listShowConditions(question))
+      for (const read of listAnswersRead(condition, byKey.keys()))
+        visit(byKey.get(read) as ComposedQuestion);
     path.pop();
-    order.add(key);
+    ordered.add(question);
   };
-  for (const key of keys) visit(key);
-  return [...order];
+  questions.forEach(visit);
+  return [...ordered];
 };

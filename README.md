@@ -141,6 +141,6 @@ const built = buildForm({ form, context: { 'actor:User': user, 'tenant:Organizat
 ```
 
 - **Tests of the context are replaced by their results**, and what they rule out is left out of the form.
-- **The browser gets only the context values that an answer is compared with.** A condition that would bring a whole record along is refused: name a field of it.
+- **The browser gets only the context values that an answer is compared with.** A condition that would bring a whole record along is refused: name a field of it. So is a test inside a list (`arrayOperator`, `aggregate`) that reads the context by itself: put it outside the list.
 - **Questions can be decided by later ones.** The order to work them out in comes with the form. Questions that decide each other are refused.
 - **A question this form doesn't ask is unanswered.** A condition can read it, so one question can be used in forms that ask different things.

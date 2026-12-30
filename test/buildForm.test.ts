@@ -60,6 +60,32 @@ describe('buildForm', () => {
     ).toEqual(['b']);
   });
 
+  test('waits for an answer that a condition reads into, or reads the object around', () => {
+    const rules = answered('rules', { operator: 'exists' });
+    const start = answered('days.0', { dateOperator: 'after', value: '2026-01-01' });
+    const reading = [
+      text('rules.max'),
+      text('days', { type: 'DateRange' }),
+      text('a', { showWhen: rules }),
+      text('b', { showWhen: start }),
+    ];
+    expect(build(reading, {}).questions).toEqual(reading);
+  });
+
+  test('reads the clock it is given', () => {
+    const showWhen = answered('tenant:Organization.since', {
+      dateOperator: 'before',
+      value: { ago: { days: 3 } },
+    });
+    const at = (now?: string) =>
+      buildForm({
+        form: formOf([text('a', { showWhen })]),
+        context: { 'tenant:Organization': { since: '2020-01-01' } },
+        ...(now && { checkOptions: { now: new Date(now) } }),
+      }).questions.length;
+    expect([at(), at('2020-01-02T00:00:00Z')]).toEqual([1, 0]);
+  });
+
   test('works out what is required, from questions in any order', () => {
     const required = [
       text('a', { requiredWhen: isTier('free') }),
@@ -134,24 +160,57 @@ describe('what reaches the browser', () => {
     expect(form).toEqual(JSON.parse(JSON.stringify(form)));
   });
 
+  const picksRestricted = answered('tags', {
+    arrayOperator: 'any',
+    condition: { field: '$', operator: 'in', path: '$$.tenant:Organization.restricted' },
+  });
+  const tags = text('tags', { type: 'String[]' });
+
+  test('is a list, when each pick is compared with it', () => {
+    const form = build([tags, text('why', { showWhen: picksRestricted })], { restricted: ['x'] });
+    expect(form.context).toEqual({ 'tenant:Organization': { restricted: ['x'] } });
+  });
+
   const owner = { name: 'x', salary: 9 };
-  const whole: Record<string, Condition> = {
-    'a record': answered('why', { operator: 'equals', path: 'tenant:Organization.owner' }),
-    'a list of records': answered('tenant:Organization.owners', {
-      arrayOperator: 'any',
-      condition: { field: 'name', operator: 'equals', path: 'why' },
-    }),
-    'the records it adds up': answered('tenant:Organization.owners', {
-      aggregate: { mode: 'sum', field: 'salary' },
-      operator: 'greaterThan',
-      path: 'why',
-    }),
+  const isPaidWell = {
+    field: '$$.tenant:Organization.owner.salary',
+    operator: 'greaterThan',
+    value: 5,
   };
-  for (const [name, requiredWhen] of Object.entries(whole))
+  const isX = { field: '$', operator: 'equals', value: 'x' };
+  const refused: Record<string, [Condition, string]> = {
+    'a whole record': [
+      answered('why', { operator: 'equals', path: 'tenant:Organization.owner' }),
+      'name a field of it',
+    ],
+    'a list of the context': [
+      answered('tenant:Organization.owners', {
+        arrayOperator: 'any',
+        condition: { field: 'name', operator: 'equals', path: 'why' },
+      }),
+      'by itself',
+    ],
+    'a total of the context': [
+      answered('tenant:Organization.owners', {
+        aggregate: { mode: 'sum', field: 'salary' },
+        operator: 'greaterThan',
+        path: 'why',
+      }),
+      'by itself',
+    ],
+    'what a list test reads by itself': [
+      answered('tags', { arrayOperator: 'any', condition: { all: [isX, isPaidWell] } }),
+      'by itself',
+    ],
+    'what the filter of a list reads by itself': [
+      answered('tags', { arrayOperator: 'any', filter: isPaidWell, condition: isX }),
+      'by itself',
+    ],
+  };
+  for (const [name, [requiredWhen, message]] of Object.entries(refused))
     test(`is never ${name}`, () => {
-      expect(() =>
-        build([text('why'), text('b', { requiredWhen })], { owner, owners: [owner] }),
-      ).toThrow('name a field of it');
+      const questions = [text('why'), tags, text('b', { requiredWhen })];
+      expect(() => build(questions, { owner, owners: [owner] })).toThrow(message);
     });
 
   test('comes from a context named by map:Model', () => {
