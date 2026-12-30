@@ -1,0 +1,23 @@
+language js
+
+or {
+  `$fn` where {
+    $fn <: or {
+      `Object.fromEntries`,
+      `globalThis.Object.fromEntries`,
+      `Object["fromEntries"]`,
+      `Object['fromEntries']`,
+      `globalThis.Object["fromEntries"]`,
+      `globalThis.Object['fromEntries']`
+    },
+    register_diagnostic(span=$fn, message="Avoid Object.fromEntries; use es-toolkit (mapValues, keyBy, pickBy, omitBy, zipObject).", severity="error")
+  },
+  `const { $props } = $obj` where {
+    $obj <: or {
+      `Object`,
+      `globalThis.Object`
+    },
+    $props <: contains `fromEntries`,
+    register_diagnostic(span=$props, message="Avoid Object.fromEntries; use es-toolkit (mapValues, keyBy, pickBy, omitBy, zipObject).", severity="error")
+  }
+}

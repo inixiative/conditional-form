@@ -1,0 +1,59 @@
+import type { Condition } from '@inixiative/json-rules';
+
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly JsonValue[]
+  | { readonly [key: string]: JsonValue };
+
+/** What each type's answer is. A `Date` is `YYYY-MM-DD`, a `DateTime` is ISO with its offset, and a
+ *  range is `[start, end]`, both ends included. */
+export type ValueByType = {
+  String: string;
+  Boolean: boolean;
+  Int: number;
+  Decimal: number;
+  Date: string;
+  DateTime: string;
+  Json: JsonValue;
+  'String[]': readonly string[];
+  'Int[]': readonly number[];
+  IntRange: readonly [number, number];
+  DecimalRange: readonly [number, number];
+  DateRange: readonly [string, string];
+  DateTimeRange: readonly [string, string];
+};
+
+export type ValueType = keyof ValueByType;
+export type OptionValue = string | number;
+
+/** Picking an option answers with its `id`. One without an `id` answers with its `value`. */
+export type OptionPick =
+  | {
+      id: OptionValue;
+      /** What the option stands for, for you to look up by its `id`. */
+      value?: JsonValue;
+    }
+  | { id?: undefined; value: OptionValue };
+
+export type ComposedOption = OptionPick & {
+  label: string;
+  description?: string;
+  /** When the option is offered. Absent: always. */
+  showWhen?: Condition;
+};
+
+export type ComposedQuestion = {
+  key: string;
+  type: ValueType;
+  input: string;
+  label: string;
+  description?: string;
+  /** When the question applies. Absent: always. */
+  showWhen?: Condition;
+  /** When an answer is required. Absent: never. */
+  requiredWhen?: Condition;
+  options?: readonly ComposedOption[];
+};
