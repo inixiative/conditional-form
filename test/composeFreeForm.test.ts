@@ -32,6 +32,64 @@ describe('composeFreeForm', () => {
     }
   });
 
+  describe('a write-in', () => {
+    const source = {
+      key: 'info.source',
+      type: 'String',
+      input: 'select',
+      label: 'Source',
+    } as const;
+    const other = { value: 'other', label: 'Other', writeIn: true };
+    const text = {
+      key: 'info.sourceWriteIn',
+      type: 'String',
+      input: 'text',
+      label: 'Other',
+      required: true,
+      reask: false,
+    };
+
+    test('asks for text right after, when it is picked', () => {
+      const [question, writeIn, last] = composeFreeForm([
+        { ...source, options: ['friend', other] },
+        notes,
+      ]);
+      expect(question?.options?.[1]).toEqual({ value: 'other', label: 'Other', conditions: true });
+      expect(writeIn).toEqual({
+        ...text,
+        conditions: { field: 'info.source', operator: 'in', value: ['other'] },
+      } as never);
+      expect(last?.key).toBe('notes');
+    });
+
+    test('can be several options of which one is picked, by id', () => {
+      const event = { id: 'event', label: 'Event', writeIn: true };
+      expect(composeFreeForm([{ ...source, options: [event, other] }])[1]).toEqual({
+        ...text,
+        label: 'Source',
+        conditions: { field: 'info.source', operator: 'in', value: ['event', 'other'] },
+      } as never);
+    });
+
+    test('is one option when several are picked', () => {
+      const several = { ...source, type: 'String[]', input: 'checkboxes' } as const;
+      expect(composeFreeForm([{ ...several, options: ['friend', other] }])[1]).toMatchObject({
+        conditions: { field: 'info.source', operator: 'contains', value: 'other' },
+      });
+      const options = [other, { ...other, value: 'event' }];
+      expect(() => composeFreeForm([{ ...several, options }])).toThrow(
+        'info.source takes several picks, so one option can be a write-in',
+      );
+    });
+
+    test('cannot take the key of another question', () => {
+      const taken = { ...notes, key: 'info.sourceWriteIn' };
+      expect(() => composeFreeForm([{ ...source, options: [other] }, taken])).toThrow(
+        'info.sourceWriteIn is asked twice',
+      );
+    });
+  });
+
   test('leaves behind what is empty or not its own', () => {
     const extra = { ...notes, description: null, conditions: null, options: [], cost: 9 };
     expect(composeFreeForm([extra])).toEqual([plainNotes]);
