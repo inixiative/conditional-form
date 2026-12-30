@@ -7,20 +7,20 @@ import { yoursToOurs } from './yoursToOurs';
 
 /** A stored question with what this form says about it, and its position on the form. */
 export const formQuestionToQuestion = (row: unknown): Question & { position: unknown } => {
-  const asked = readRow('formQuestion', row);
-  const question = readRow('question', asked.question);
+  const formQuestion = readRow('formQuestion', row);
+  const question = readRow('question', formQuestion.question);
   const { types, inputs } = formModels().question ?? {};
   return {
     ...(question as Pick<Question, 'key' | 'label' | 'description'>),
-    ...(asked as Pick<Question, 'required' | 'default' | 'reask'>),
-    position: asked.position,
+    ...(formQuestion as Pick<Question, 'required' | 'default' | 'reask'>),
+    position: formQuestion.position,
     id: question.id as Question['id'],
-    formQuestionId: asked.id as Question['formQuestionId'],
+    formQuestionId: formQuestion.id as Question['formQuestionId'],
     type: yoursToOurs(types, question.type),
     input: yoursToOurs(inputs, question.input),
     conditions: andCondition([
       (question.conditions ?? true) as Condition,
-      (asked.conditions ?? true) as Condition,
+      (formQuestion.conditions ?? true) as Condition,
     ]),
     options: readOptions(question.options),
   };

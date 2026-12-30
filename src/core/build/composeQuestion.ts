@@ -27,19 +27,21 @@ export const composeQuestion = (question: Question): ComposedQuestion => {
     isNil(question.default) || isAnswer(question, question.default),
     `the default of ${key}, ${JSON.stringify(question.default)}, is not a ${type}`,
   );
-  const composed = {
-    id,
-    formQuestionId,
-    key,
-    type,
-    input,
-    label,
-    description,
-    conditions: conditions ?? true,
-    required: required ?? false,
-    default: question.default,
-    reask: reask ?? false,
-    options: options?.length ? options.map(composeOption) : undefined,
-  };
-  return omitBy(composed, isNil) as ComposedQuestion;
+  return omitBy(
+    {
+      id,
+      formQuestionId,
+      key,
+      type,
+      input,
+      label,
+      description,
+      conditions: conditions ?? true,
+      required: required ?? false,
+      default: question.default,
+      reask: reask ?? false,
+      options: options?.length ? options.map(composeOption) : undefined,
+    },
+    isNil,
+  ) as ComposedQuestion;
 };

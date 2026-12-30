@@ -2,7 +2,7 @@ import { type CheckOptions, type Condition, check } from '@inixiative/json-rules
 import { answersToRecord } from '../shared/answersToRecord';
 import { mapTests } from '../shared/mapTests';
 import type { Answers, AnswerValue, BuiltForm, ComposedQuestion } from '../shared/types';
-import { isSettled } from './isSettled';
+import { isAnsweredByDefault } from './isAnsweredByDefault';
 import { keepQuestion } from './keepQuestion';
 import { listAnswersRead } from './listAnswersRead';
 import { orderQuestions } from './orderQuestions';
@@ -28,12 +28,13 @@ export const buildForm = ({ questions, context, checkOptions }: BuildFormOptions
 
   const options = { now: new Date(), ...checkOptions };
   const kept = new Map<string, ComposedQuestion>();
-  const awaited = new Set<string>();
-  const settled: Answers = {};
+  const unanswered = new Set<string>();
+  const answers: Answers = {};
   let data = context;
   const apply = (condition: Condition) =>
     mapTests(condition, (test) => {
-      if (listAnswersRead(test, awaited).length === 0) return check(test, data, options) === true;
+      if (listAnswersRead(test, unanswered).length === 0)
+        return check(test, data, options) === true;
       refuseContextInList(test);
       return test;
     });
@@ -42,18 +43,18 @@ export const buildForm = ({ questions, context, checkOptions }: BuildFormOptions
     const question = keepQuestion(each, apply);
     if (!question) continue;
     kept.set(question.key, question);
-    if (isSettled(question)) {
-      settled[question.key] = question.default as AnswerValue;
-      data = { ...context, ...answersToRecord(settled) };
-    } else awaited.add(question.key);
+    if (isAnsweredByDefault(question)) {
+      answers[question.key] = question.default as AnswerValue;
+      data = { ...context, ...answersToRecord(answers) };
+    } else unanswered.add(question.key);
   }
-  const built = questions.flatMap(({ key }): ComposedQuestion[] => {
+  const keptQuestions = questions.flatMap(({ key }): ComposedQuestion[] => {
     const question = kept.get(key);
     return question ? [{ ...question, required: apply(question.required) }] : [];
   });
   return {
-    questions: built,
+    questions: keptQuestions,
     evaluationOrder: [...kept.keys()],
-    context: pickComparedContext(built, context),
+    context: pickComparedContext(keptQuestions, context),
   };
 };

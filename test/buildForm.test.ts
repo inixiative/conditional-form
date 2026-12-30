@@ -127,6 +127,7 @@ describe('buildForm', () => {
     ],
     'an arm after a true one': [text('b', { conditions: { any: [noTrial, lapsed] } }), ['b']],
     'the options of a hidden question': [choice('b', { x: lapsed }, { conditions: false }), []],
+    'when to ask one again': [text('b', { conditions: false, reask: lapsed }), []],
     'the requirement of one': [text('b', { conditions: false, required: lapsed }), []],
   };
   for (const [name, [question, kept]] of Object.entries(guarded))
