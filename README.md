@@ -14,8 +14,8 @@ There are two ways to make a form, and both give you the same list of questions 
 | Part | What it is | What it holds |
 | --- | --- | --- |
 | `form` | the bucket | `formQuestions` |
-| `formQuestion` | a question on this form | `question`, `position`, `conditions`, `required`, `default`, `reask` |
-| `question` | what is asked, on any form | `key`, `type`, `input`, `label`, `description`, `conditions`, `options` |
+| `formQuestion` | a question on this form | `id`, `question`, `position`, `conditions`, `required`, `default`, `reask` |
+| `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `conditions`, `options` |
 | `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions` |
 
 ```ts
@@ -30,6 +30,7 @@ const questions = composeForm(form);
 ```
 
 - **`conditions`** say when something is shown. Those on the question and on the form question must both hold.
+- **Every `id` is optional.** A composed question has its own `id`, and `formQuestionId` for its row on this form.
 - **`required`** is a condition too; `true` means always.
 - **`default`** is an answer the form fills in, so the question isn't shown.
 - **`reask`** shows the question even though it has an answer. It is a condition too.

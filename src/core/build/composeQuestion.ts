@@ -7,7 +7,19 @@ import { validateName } from './validateName';
 
 /** Copies the fields it names and no others: a question can carry more than a form should. */
 export const composeQuestion = (question: Question): ComposedQuestion => {
-  const { key, type, input, label, description, conditions, required, reask, options } = question;
+  const {
+    id,
+    formQuestionId,
+    key,
+    type,
+    input,
+    label,
+    description,
+    conditions,
+    required,
+    reask,
+    options,
+  } = question;
   invariant(label, `${key} has no label`);
   validateName(key, 'type', type);
   validateName(key, 'input', input);
@@ -16,6 +28,8 @@ export const composeQuestion = (question: Question): ComposedQuestion => {
     `the default of ${key}, ${JSON.stringify(question.default)}, is not a ${type}`,
   );
   const composed = {
+    id,
+    formQuestionId,
     key,
     type,
     input,

@@ -12,6 +12,7 @@ export type {
   BuiltForm,
   ComposedOption,
   ComposedQuestion,
+  Id,
   JsonValue,
   OptionPick,
   OptionValue,

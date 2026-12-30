@@ -18,12 +18,15 @@ export type AnswerValue = SingleValue | readonly SingleValue[];
 /** Answers by the key of their question, `configuration.rounds` included as it is written. */
 export type Answers = Record<string, AnswerValue>;
 
+/** The id of one of your rows. */
+export type Id = string | number;
+
 export type OptionValue = string | number;
 
 /** Picking an option answers with its `id`. One without an `id` answers with its `value`. */
 export type OptionPick =
   | {
-      id: OptionValue;
+      id: Id;
       /** What the option stands for, for you to look up by its `id`. */
       value?: JsonValue;
     }
@@ -37,6 +40,9 @@ export type ComposedOption = OptionPick & {
 };
 
 export type ComposedQuestion = {
+  id?: Id;
+  /** The row that puts the question on this form. */
+  formQuestionId?: Id;
   key: string;
   type: ValueType;
   input: Input;
