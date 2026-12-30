@@ -14,6 +14,10 @@ export const displayQuestion = (
   const unticked = question.type === 'Boolean' && value === false;
   const missing = required && (unticked || isUnanswered(value));
   const issue = workedOut.issue ?? (missing ? 'required' : undefined);
-  const drawn = omit(question, ['conditions', 'required', 'default', 'reask', 'options']);
-  return { ...drawn, ...workedOut, required, ...(issue && { issue }) };
+  return {
+    ...omit(question, ['conditions', 'required', 'default', 'reask', 'options']),
+    ...workedOut,
+    required,
+    ...(issue && { issue }),
+  };
 };

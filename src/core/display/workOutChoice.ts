@@ -1,11 +1,11 @@
 import { pickOf } from '../shared/pickOf';
 import type { ValueType } from '../shared/valueTypes';
-import type { OfferedOption, WorkedOutQuestion } from './types';
+import type { DisplayedOption, WorkedOutQuestion } from './types';
 
 /** A question with options, from what was picked. */
 export const workOutChoice = (
   type: ValueType,
-  options: readonly OfferedOption[],
+  options: readonly DisplayedOption[],
   entered: unknown,
 ): WorkedOutQuestion => {
   const picks = options.map(pickOf);

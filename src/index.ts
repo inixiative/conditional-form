@@ -9,9 +9,9 @@ export type { Option, Question } from './core/build/types';
 export { type DisplayFormOptions, displayForm } from './core/display/displayForm';
 export type {
   DisplayedForm,
+  DisplayedOption,
   DisplayedQuestion,
   IssueCode,
-  OfferedOption,
 } from './core/display/types';
 export { answersToRecord } from './core/shared/answersToRecord';
 export { INPUTS, type Input } from './core/shared/inputs';

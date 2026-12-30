@@ -1,6 +1,6 @@
 import { canTakeDefault } from '../shared/canTakeDefault';
 import type { ComposedQuestion } from '../shared/types';
-import type { Holds, OfferedOption, WorkedOutQuestion } from './types';
+import type { DisplayedOption, Holds, WorkedOutQuestion } from './types';
 import { workOutChoice } from './workOutChoice';
 import { workOutEntry } from './workOutEntry';
 
@@ -9,14 +9,14 @@ export const workOutQuestion = (
   entered: unknown,
   holds: Holds,
 ): WorkedOutQuestion => {
-  const { type, conditions, reask, default: answer } = question;
+  const { type, conditions, reask } = question;
   if (!holds(conditions))
     return { status: 'hidden', value: undefined, ...(question.options && { options: [] }) };
   const options = question.options
     ?.filter((option) => holds(option.conditions))
-    .map(({ conditions: _, ...option }): OfferedOption => option);
+    .map(({ conditions: _, ...option }): DisplayedOption => option);
   if (canTakeDefault(question, options) && !holds(reask))
-    return { status: 'automatic', value: answer, ...(options && { options }) };
-  const given = entered === undefined ? answer : entered;
-  return options ? workOutChoice(type, options, given) : workOutEntry(question, given);
+    return { status: 'automatic', value: question.default, ...(options && { options }) };
+  const value = entered === undefined ? question.default : entered;
+  return options ? workOutChoice(type, options, value) : workOutEntry(question, value);
 };

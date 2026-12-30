@@ -8,7 +8,7 @@ import type {
 } from '../shared/types';
 
 /** An option on display: its conditions have done their work. */
-export type OfferedOption = OptionPick & Pick<ComposedOption, 'label' | 'description'>;
+export type DisplayedOption = OptionPick & Pick<ComposedOption, 'label' | 'description'>;
 
 export type IssueCode = 'required' | 'invalidType' | 'invalidRange';
 
@@ -18,7 +18,7 @@ export type WorkedOutQuestion = {
   status: 'hidden' | 'automatic' | 'shown';
   value: AnswerValue | undefined;
   /** The options offered now, on a question that has options. */
-  options?: readonly OfferedOption[];
+  options?: readonly DisplayedOption[];
   issue?: IssueCode;
 };
 
