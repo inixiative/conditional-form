@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import type { Input } from '../shared/inputs';
-import type { OptionPick, OptionValue } from '../shared/types';
+import type { JsonValue, OptionPick, OptionValue } from '../shared/types';
 import type { ValueType } from '../shared/valueTypes';
 
 export type Option = OptionPick & {
@@ -23,7 +23,11 @@ export type Question = {
   /** When the question applies. Absent: always. */
   conditions?: Condition | null;
   /** When an answer is required; `true` for always. Absent: never. */
-  requiredWhen?: Condition | null;
+  required?: Condition | null;
+  /** The answer this form fills in. The question is then not shown, unless `reask` says so. */
+  default?: JsonValue;
+  /** When to ask even though there is an answer already; `true` for always. Absent: never. */
+  reask?: Condition | null;
   /** What can be picked, in order; plain text or a number is its own label. Absent or empty: the
    *  answer is typed in. */
   options?: readonly (Option | OptionValue)[] | null;

@@ -14,7 +14,7 @@ There are two ways to make a form, and both give you the same list of questions 
 | Part | What it is | What it holds |
 | --- | --- | --- |
 | `form` | the bucket | `formQuestions` |
-| `formQuestion` | a question on this form | `question`, `position`, `requiredWhen`, `presetValue`, and its own `description` and `conditions` |
+| `formQuestion` | a question on this form | `question`, `position`, `conditions`, `required`, `default`, `reask` |
 | `question` | what is asked, on any form | `key`, `type`, `input`, `label`, `description`, `conditions`, `options` |
 | `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions` |
 
@@ -29,14 +29,16 @@ const form = await prisma.form.findUniqueOrThrow({
 const questions = composeForm(form);
 ```
 
-- **`conditions`** on the question and on the form question must both hold.
-- **`description`** on the form question replaces the question's.
-- **`presetValue`** answers the question for this form, without showing it.
+- **`conditions`** say when something is shown. Those on the question and on the form question must both hold.
+- **`required`** is a condition too; `true` means always.
+- **`default`** is an answer the form fills in, so the question isn't shown.
+- **`reask`** shows the question even though it has an answer. It is a condition too.
 - **An empty column counts as absent**, and a column the library doesn't know stays behind.
+- **Load the options too.** Without them, a question reads as one that has none.
 
 ### When your models look different
 
-Say so once, when your app starts. Leave out what goes by our name.
+Say so once, when your app starts. Our name comes first, then yours. Leave out what is the same.
 
 ```ts
 import { engineGlobals } from '@inixiative/globals';
@@ -46,8 +48,8 @@ engineGlobals.set('conditionalForm.models', {
   formQuestion: { columns: { question: 'definition', position: 'sortOrder' } },
   question: {
     columns: { type: 'kind', input: 'kind', options: 'settings.choices' },
-    types: { picklist: 'String' },
-    inputs: { picklist: 'select' },
+    types: { String: ['shortText', 'dropdown'], 'String[]': 'multiDropdown' },
+    inputs: { text: 'shortText', select: 'dropdown', multiSelect: 'multiDropdown' },
   },
   option: { columns: { label: 'name' } },
 });
@@ -55,7 +57,6 @@ engineGlobals.set('conditionalForm.models', {
 
 - **A dot** goes into a related row or a Json column.
 - **Options** can be rows, or a list on the question: objects, plain text or numbers.
-- **`types` and `inputs`** turn your names into ours.
 
 ## A free form
 
@@ -68,7 +69,7 @@ const questions = composeFreeForm([
     type: 'String',
     input: 'select',
     label: 'Department',
-    requiredWhen: true,
+    required: true,
     options: ['Sales', 'People'],
   },
   {
@@ -90,21 +91,22 @@ const questions = composeFreeForm([
 
 - **`key`** is where the answer goes, such as `configuration.rounds`. Conditions read it by the same name.
 - **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that.
-- **`requiredWhen`** is a condition too; `true` means always.
+- **`required`, `default` and `reask`** work here too.
 
 ## Types and inputs
 
-`type` is what the answer is. `VALUE_TYPES` lists them:
+`type` is what the answer is, by the names [`@inixiative/field-map`](https://github.com/inixiative/field-map) uses:
 
 | Type | Answer |
 | --- | --- |
 | `String` | text |
-| `Int`, `Decimal` | number |
 | `Boolean` | `true` or `false` |
-| `Date` | `YYYY-MM-DD` |
-| `DateTime` | ISO with its offset |
-| `String[]`, `Int[]` | a list |
-| `IntRange`, `DecimalRange`, `DateRange`, `DateTimeRange` | `[start, end]`, both included |
-| `Json` | any JSON |
+| `Int`, `Float` | number |
+| `DateTime` | a date, or a date and time, as ISO text |
+| any of these with `[]` | a list of them |
 
-`input` is how it is entered. `INPUTS` lists them: `text`, `textarea`, `email`, `number`, `slider`, `checkbox`, `toggle`, `radio`, `select`, `checkboxes`, `multiSelect`, `tags`, `date`, `dateTime`, `numberRange`, `dateRange` and `dateTimeRange`. Your app draws each one.
+`input` is how it is entered. Your app draws each one: `text`, `textarea`, `email`, `number`, `slider`, `checkbox`, `toggle`, `radio`, `select`, `checkboxes`, `multiSelect`, `list`, `date`, `dateTime` and `range`.
+
+**A range is two values of one type**, so its type is a list and its input is `range`: `Int[]` for `[3, 5]`. Conditions take the same pair in `between`.
+
+`VALUE_TYPES` and `INPUTS` hold both lists, for a form builder to offer.

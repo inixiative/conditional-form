@@ -12,6 +12,5 @@ export type {
   JsonValue,
   OptionPick,
   OptionValue,
-  ValueByType,
 } from './core/shared/types';
 export { VALUE_TYPES, type ValueType } from './core/shared/valueTypes';

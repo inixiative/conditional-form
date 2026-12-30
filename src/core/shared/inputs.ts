@@ -11,12 +11,10 @@ export const INPUTS = [
   'select',
   'checkboxes',
   'multiSelect',
-  'tags',
+  'list',
   'date',
   'dateTime',
-  'numberRange',
-  'dateRange',
-  'dateTimeRange',
+  'range',
 ] as const;
 
 export type Input = (typeof INPUTS)[number];

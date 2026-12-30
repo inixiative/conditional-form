@@ -5,10 +5,10 @@ export const COLUMNS = {
   formQuestion: {
     question: true,
     position: false,
-    description: false,
     conditions: false,
-    requiredWhen: false,
-    presetValue: false,
+    required: false,
+    default: false,
+    reask: false,
   },
   question: {
     key: true,

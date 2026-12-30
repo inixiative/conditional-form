@@ -20,8 +20,8 @@ const department = {
 const team = { key: 'team', type: 'String', input: 'select', label: 'Which team?' } as const;
 
 const expected = composeFreeForm([
-  { ...department, options: ['sales'] },
-  { ...team, options: [audit, payroll], requiredWhen: true },
+  { ...department, default: 'sales' },
+  { ...team, options: [audit, payroll], required: true },
 ]);
 
 describe('composeForm', () => {
@@ -32,8 +32,8 @@ describe('composeForm', () => {
     ];
     const form = {
       formQuestions: [
-        { position: 2, requiredWhen: true, question: { ...team, options } },
-        { position: 1, presetValue: 'sales', question: { ...department, options: [] } },
+        { position: 2, required: true, question: { ...team, options } },
+        { position: 1, default: 'sales', question: { ...department, options: [] } },
       ],
     };
     expect(composeForm(form)).toEqual(expected);
@@ -42,7 +42,7 @@ describe('composeForm', () => {
   test('reads options kept in a list on the question, under other names', () => {
     setModels({
       form: { columns: { formQuestions: 'fields' } },
-      formQuestion: { columns: { position: 'sortOrder', presetValue: 'fixed' } },
+      formQuestion: { columns: { position: 'sortOrder', default: 'fixed' } },
       question: { columns: { label: 'prompt', options: 'settings.choices' } },
       option: { columns: { id: 'slug', label: 'name', conditions: 'rule' } },
     });
@@ -54,7 +54,7 @@ describe('composeForm', () => {
     const { label: prompt, ...rest } = team;
     const form = {
       fields: [
-        { sortOrder: 2, requiredWhen: true, question: { ...rest, prompt, settings: { choices } } },
+        { sortOrder: 2, required: true, question: { ...rest, prompt, settings: { choices } } },
         { sortOrder: 1, fixed: 'sales', question: { ...department, prompt: 'Department' } },
       ],
     };
@@ -63,7 +63,7 @@ describe('composeForm', () => {
 
   test('reads a question whose type, input and options are on a row it is related to', () => {
     setModels({
-      formQuestion: { columns: { question: 'link.question', requiredWhen: 'isRequired' } },
+      formQuestion: { columns: { question: 'link.question', required: 'isRequired' } },
       question: {
         columns: {
           key: 'definition.name',
@@ -71,20 +71,20 @@ describe('composeForm', () => {
           input: 'definition.kind',
           options: 'definition.options',
         },
-        types: { picklist: 'String' },
-        inputs: { picklist: 'select' },
+        types: { String: ['shortText', 'dropdown'] },
+        inputs: { select: 'dropdown' },
       },
     });
     const definition = (name: string, options: object[] | null) => ({
       name,
-      kind: 'picklist',
+      kind: 'dropdown',
       options,
     });
     const form = {
       formQuestions: [
         {
           isRequired: false,
-          presetValue: 'sales',
+          default: 'sales',
           link: {
             question: { ...department, definition: definition('department', null) },
           },
@@ -105,15 +105,40 @@ describe('composeForm', () => {
     );
   });
 
+  test('reads a list of options that mixes objects with text', () => {
+    const options = [{ value: 'a', label: 'A' }, 'B', { id: 0, label: 'None' }];
+    expect(composeForm({ formQuestions: [{ question: { ...team, options } }] })).toEqual(
+      composeFreeForm([{ ...team, options }]),
+    );
+  });
+
+  test('keeps a condition that is false, on either side', () => {
+    const never = { ...team, conditions: false };
+    for (const row of [{ question: never }, { question: team, conditions: false }])
+      expect(composeForm({ formQuestions: [row] })).toMatchObject([{ conditions: false }]);
+  });
+
+  test('orders positions as numbers, whatever they are stored as', () => {
+    const decimal = (value: number) => ({ valueOf: () => String(value) });
+    const positions = [decimal(10), '9', 2n, null, 0];
+    const formQuestions = positions.map((position, index) => ({
+      position,
+      question: { ...team, key: `q${index}` },
+    }));
+    const keys = composeForm({ formQuestions }).map(({ key }) => key);
+    expect(keys).toEqual(['q4', 'q2', 'q1', 'q0', 'q3']);
+  });
+
   test('adds what the form says, and leaves the rows as they were', () => {
     const question = { ...team, description: 'Yours', conditions: is('stage', 'final') };
     const form = {
-      formQuestions: [{ question, description: 'Here', conditions: is('department', 'sales') }],
+      formQuestions: [{ question, reask: true, conditions: is('department', 'sales') }],
     };
     const before = structuredClone(form);
     expect(composeForm(form)).toMatchObject([
       {
-        description: 'Here',
+        description: 'Yours',
+        reask: true,
         conditions: { all: [is('stage', 'final'), is('department', 'sales')] },
       },
     ]);
@@ -121,12 +146,13 @@ describe('composeForm', () => {
   });
 
   test('takes empty columns as absent, and puts rows without a position last', () => {
-    const empty = { description: null, conditions: null };
+    const empty = { description: '', conditions: null };
     const ask = (key: string, position: number | null) => ({
       ...empty,
       position,
-      requiredWhen: null,
-      presetValue: null,
+      required: null,
+      default: null,
+      reask: null,
       question: { ...team, ...empty, key, options: null, internalNote: 'secret' },
     });
     const form = { formQuestions: [ask('c', null), ask('b', 1), ask('a', 0)] };
@@ -148,15 +174,10 @@ describe('composeForm', () => {
       { formQuestions: [{ question: { ...team, options: 'a,b' } }] },
       'options must be a list',
     ],
-    'a preset for a list of answers': [
-      { formQuestions: [{ presetValue: 'a', question: { ...team, type: 'String[]' } }] },
-      'the preset value of team must be one text or number',
+    'a position that is not a number': [
+      { formQuestions: [row, { ...row, position: 'first' }] },
+      'the position first is not a number',
     ],
-    'a preset that is neither text nor a number': [
-      { formQuestions: [{ presetValue: true, question: team }] },
-      'the preset value of team',
-    ],
-    'the same question twice': [{ formQuestions: [row, row] }, 'team is asked twice'],
   };
   for (const [name, [form, message]] of Object.entries(refused))
     test(`refuses ${name}`, () => {
@@ -165,6 +186,10 @@ describe('composeForm', () => {
 });
 
 describe('conditionalForm.models', () => {
+  test('takes a model that is left undefined', () => {
+    expect(() => setModels({ question: undefined })).not.toThrow();
+  });
+
   const refused: Record<string, [unknown, string]> = {
     'something else': [[], 'must be an object'],
     'a model it does not know': [{ formOption: {} }, 'has no formOption'],
@@ -172,8 +197,13 @@ describe('conditionalForm.models', () => {
     'a column without a name': [{ option: { columns: { label: '' } } }, 'must name a column'],
     'a setting it does not know': [{ form: { colums: {} } }, 'no setting for colums'],
     'types on another model': [{ option: { types: {} } }, 'no setting for types'],
-    'a type that does not exist': [{ question: { types: { a: 'Text' } } }, 'a has the type Text'],
-    'an input that does not exist': [{ question: { inputs: { a: 'x' } } }, 'a has the input x'],
+    'a type that does not exist': [{ question: { types: { Text: 'a' } } }, 'has the type Text'],
+    'an input that does not exist': [{ question: { inputs: { x: 'a' } } }, 'has the input x'],
+    'a type without a name': [{ question: { types: { Int: '' } } }, 'each type must be given'],
+    'one name for two types': [
+      { question: { types: { Int: 'number', Float: ['number'] } } },
+      'number is given to more than one type',
+    ],
   };
   for (const [name, [models, message]] of Object.entries(refused))
     test(`refuses ${name}`, () => {

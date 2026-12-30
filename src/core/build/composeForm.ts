@@ -1,3 +1,4 @@
+import { invariant } from 'es-toolkit';
 import type { ComposedQuestion } from '../shared/types';
 import { composeFreeForm } from './composeFreeForm';
 import { formQuestionToQuestion } from './formQuestionToQuestion';
@@ -8,7 +9,7 @@ import { sortByPosition } from './sortByPosition';
  *  those. `conditionalForm.models` says what your columns are called. */
 export const composeForm = (form: object): ComposedQuestion[] => {
   const { formQuestions } = readRow('form', form);
-  if (!Array.isArray(formQuestions)) throw new Error('the form questions must be a list');
+  invariant(Array.isArray(formQuestions), 'the form questions must be a list');
   const asked = formQuestions.map((row) => readRow('formQuestion', row));
   return composeFreeForm(sortByPosition(asked).map(formQuestionToQuestion));
 };

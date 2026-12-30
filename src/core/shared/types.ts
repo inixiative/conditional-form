@@ -10,24 +10,6 @@ export type JsonValue =
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue };
 
-/** What each type's answer is. A `Date` is `YYYY-MM-DD`, a `DateTime` is ISO with its offset, and a
- *  range is `[start, end]`, both ends included. */
-export type ValueByType = {
-  String: string;
-  Boolean: boolean;
-  Int: number;
-  Decimal: number;
-  Date: string;
-  DateTime: string;
-  Json: JsonValue;
-  'String[]': readonly string[];
-  'Int[]': readonly number[];
-  IntRange: readonly [number, number];
-  DecimalRange: readonly [number, number];
-  DateRange: readonly [string, string];
-  DateTimeRange: readonly [string, string];
-};
-
 export type OptionValue = string | number;
 
 /** Picking an option answers with its `id`. One without an `id` answers with its `value`. */
@@ -55,6 +37,10 @@ export type ComposedQuestion = {
   /** When the question applies; `true` for always. */
   conditions: Condition;
   /** When an answer is required; `false` for never. */
-  requiredWhen: Condition;
+  required: Condition;
+  /** The answer the form fills in. The question is then not shown, unless `reask` says so. */
+  default?: JsonValue;
+  /** When to ask even though there is an answer already; `false` for never. */
+  reask: Condition;
   options?: readonly ComposedOption[];
 };

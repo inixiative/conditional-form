@@ -8,6 +8,9 @@ import type { ValueType } from '../shared/valueTypes';
 import type { Column, Part } from './columns';
 import { validateModels } from './validateModels';
 
+/** Your name, or names, for each of ours. */
+export type Names<Ours extends string> = Partial<Record<Ours, string | readonly string[]>>;
+
 /** Where one of your models holds what the library reads. */
 type Model<P extends Part> = {
   /** Your name for a column, where it differs from ours. A dot goes into a related row or a Json
@@ -19,10 +22,10 @@ export type ConditionalFormModels = {
   form?: Model<'form'>;
   formQuestion?: Model<'formQuestion'>;
   question?: Model<'question'> & {
-    /** Our type for each of yours: `{ picklist: 'String' }`. */
-    types?: Readonly<Record<string, ValueType>>;
-    /** Our input for each of yours: `{ picklist: 'select' }`. */
-    inputs?: Readonly<Record<string, Input>>;
+    /** Yours for each of our types: `{ String: ['dropdown', 'shortText'] }`. */
+    types?: Names<ValueType>;
+    /** Yours for each of our inputs: `{ select: 'dropdown' }`. */
+    inputs?: Names<Input>;
   };
   option?: Model<'option'>;
 };

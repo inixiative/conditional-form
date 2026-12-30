@@ -8,16 +8,26 @@ export const validateModels = (models: unknown): void => {
   for (const [part, model] of Object.entries(models)) {
     const known = Object.hasOwn(COLUMNS, part) && COLUMNS[part as keyof typeof COLUMNS];
     invariant(known, `conditionalForm.models has no ${part}`);
-    invariant(isPlainObject(model), `conditionalForm.models.${part} must be an object`);
-    const { columns = {}, ...others } = model;
-    const { types = {}, inputs = {}, ...rest } = part === 'question' ? others : {};
-    const [other] = Object.keys(part === 'question' ? rest : others);
+    const allowed = part === 'question' ? ['columns', 'types', 'inputs'] : ['columns'];
+    const other = Object.keys(model ?? {}).find((name) => !allowed.includes(name));
     invariant(!other, `conditionalForm.models.${part} has no setting for ${other}`);
-    for (const [column, path] of Object.entries(columns)) {
+    for (const [column, path] of Object.entries(model?.columns ?? {})) {
       invariant(Object.hasOwn(known, column), `a ${part} has no column ${column} to name`);
       invariant(path && typeof path === 'string', `${part}.${column} must name a column`);
     }
-    for (const [name, type] of Object.entries(types)) validateName(name, 'type', type);
-    for (const [name, input] of Object.entries(inputs)) validateName(name, 'input', input);
+    for (const [kind, names] of [
+      ['type', model?.types],
+      ['input', model?.inputs],
+    ] as const) {
+      for (const ours of Object.keys(names ?? {}))
+        validateName('conditionalForm.models', kind, ours);
+      const yours = Object.values(names ?? {}).flat();
+      invariant(
+        yours.every((name) => name && typeof name === 'string'),
+        `each ${kind} must be given a name of yours, or a list of them`,
+      );
+      const twice = yours.find((name, index) => yours.indexOf(name) !== index);
+      invariant(!twice, `${twice} is given to more than one ${kind}`);
+    }
   }
 };
