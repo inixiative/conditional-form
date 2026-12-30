@@ -7,10 +7,10 @@ export const keepQuestion = (
   question: ComposedQuestion,
   apply: (condition: Condition) => Condition,
 ): ComposedQuestion | undefined => {
-  const possible = keepIfPossible(question, apply);
-  if (!possible) return undefined;
-  const kept = { ...possible, reask: apply(question.reask) };
-  if (!kept.options) return kept;
+  const kept = keepIfPossible(question, apply);
+  if (!kept) return undefined;
+  const reask = apply(question.reask);
+  if (!kept.options) return { ...kept, reask };
   const options = kept.options.flatMap((option) => keepIfPossible(option, apply) ?? []);
-  return options.length > 0 ? { ...kept, options } : undefined;
+  return options.length > 0 ? { ...kept, reask, options } : undefined;
 };
