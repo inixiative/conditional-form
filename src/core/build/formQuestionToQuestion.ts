@@ -1,20 +1,19 @@
 import { andCondition, type Condition } from '@inixiative/json-rules';
-import type { Column } from './columns';
 import { formModels } from './engineGlobals';
 import { readOptions } from './readOptions';
 import { readRow } from './readRow';
 import type { Question } from './types';
 import { yoursToOurs } from './yoursToOurs';
 
-/** A stored question with what this form says about it. */
-export const formQuestionToQuestion = (
-  asked: Record<Column<'formQuestion'>, unknown>,
-): Question => {
+/** A stored question with what this form says about it, and its position on the form. */
+export const formQuestionToQuestion = (row: unknown): Question & { position: unknown } => {
+  const asked = readRow('formQuestion', row);
   const question = readRow('question', asked.question);
   const { types, inputs } = formModels().question ?? {};
   return {
     ...(question as Pick<Question, 'key' | 'label' | 'description'>),
     ...(asked as Pick<Question, 'required' | 'default' | 'reask'>),
+    position: asked.position,
     id: question.id as Question['id'],
     formQuestionId: asked.id as Question['formQuestionId'],
     type: yoursToOurs(types, question.type),
