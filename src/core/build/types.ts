@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import type { ComposedQuestion, OptionPick, ValueType } from '../shared/types';
+import type { OptionPick, ValueType } from '../shared/types';
 
 /** An option as authored. It knows nothing about any form. */
 export type QuestionOption = OptionPick & {
@@ -51,6 +51,3 @@ export type Form = {
   /** In display order. */
   questions: readonly FormQuestion[];
 };
-
-/** A form with each question put together. The same for everyone. */
-export type ComposedForm = { id: string; questions: readonly ComposedQuestion[] };
