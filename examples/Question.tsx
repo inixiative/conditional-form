@@ -1,57 +1,68 @@
+import type { OptionValue } from '../src';
 import type { EditableQuestion } from '../src/react';
+import { RangeInputs } from './RangeInputs';
 
+/** Draws the inputs this example uses. Add a case for each of yours. */
 const Control = ({ question }: { question: EditableQuestion }) => {
-  const id = question.questionId;
-  switch (question.kind) {
-    case 'boolean':
+  const { key: id, input, options = [], entered, clear } = question;
+  const set = question.set as (value: unknown) => void;
+  switch (input) {
+    case 'checkbox':
       return (
         <input
           id={id}
           type="checkbox"
-          checked={question.value ?? false}
-          onChange={(event) => question.set(event.target.checked)}
+          checked={question.value === true}
+          onChange={(event) => set(event.target.checked)}
         />
       );
-    case 'choice':
+    case 'select':
       return (
         <select
           id={id}
-          value={question.value ?? ''}
-          onChange={(event) =>
-            event.target.value ? question.set(event.target.value) : question.clear()
-          }
+          value={String(question.value ?? '')}
+          onChange={(event) => {
+            const picked = options.find(({ value }) => String(value) === event.target.value);
+            picked ? set(picked.value) : clear();
+          }}
         >
           <option value="">Choose one</option>
-          {question.options.map(({ optionId, label }) => (
-            <option key={optionId} value={optionId}>
+          {options.map(({ value, label }) => (
+            <option key={value} value={value}>
               {label}
             </option>
           ))}
         </select>
       );
-    case 'multiChoice':
+    case 'checkboxes': {
+      const picked = (question.value ?? []) as readonly OptionValue[];
       return (
         <span id={id}>
-          {question.options.map(({ optionId, label }) => (
-            <label key={optionId}>
+          {options.map(({ value, label }) => (
+            <label key={value}>
               <input
                 type="checkbox"
-                checked={question.value?.includes(optionId) ?? false}
-                onChange={() => question.toggle(optionId)}
+                checked={picked.includes(value)}
+                onChange={() => 'toggle' in question && question.toggle(value)}
               />
               {label}
             </label>
           ))}
         </span>
       );
+    }
+    case 'numberRange':
+      return <RangeInputs id={id} type="number" entered={entered} onChange={set} />;
+    case 'dateRange':
+      return <RangeInputs id={id} type="date" entered={entered} onChange={set} />;
     case 'number':
       return (
         <input
           id={id}
           type="number"
-          value={question.value ?? ''}
+          value={String(entered ?? '')}
           onChange={(event) =>
-            event.target.value === '' ? question.clear() : question.set(event.target.valueAsNumber)
+            event.target.value === '' ? clear() : set(event.target.valueAsNumber)
           }
         />
       );
@@ -59,9 +70,9 @@ const Control = ({ question }: { question: EditableQuestion }) => {
       return (
         <input
           id={id}
-          type={question.kind}
-          value={question.value ?? ''}
-          onChange={(event) => question.set(event.target.value)}
+          type={input}
+          value={String(entered ?? '')}
+          onChange={(event) => set(event.target.value)}
         />
       );
   }
@@ -69,13 +80,15 @@ const Control = ({ question }: { question: EditableQuestion }) => {
 
 export const Question = ({ question }: { question: EditableQuestion }) => {
   if (!question.shown) return null;
+  const isUnfinished = question.issues.some(({ code }) => code !== 'required');
   return (
     <div className="question">
-      <label htmlFor={question.questionId}>
+      <label htmlFor={question.key}>
         {question.label}
         {question.required && ' *'}
       </label>
       <Control question={question} />
+      {isUnfinished && <small role="alert">Check this answer.</small>}
       {question.description && <small>{question.description}</small>}
     </div>
   );

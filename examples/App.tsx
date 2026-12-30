@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { FormDraft } from '../src';
+import { createDraft, type FormDraft } from '../src';
 import { type UpdateDraft, useConditionalForm } from '../src/react';
+import { type Start, starts } from './drafts';
 import { Question } from './Question';
 import { openForm, submitForm, type Tier } from './server';
 
-const TAMPERED = { country: 'FR', delivery: 'courier', neighborName: 'Injected' };
+const TAMPERED = { levelId: 'regional', categoryId: 'league', 'configuration.rounds': 7 };
 
 const Panel = ({ title, value }: { title: string; value: unknown }) => (
   <section>
@@ -14,7 +15,8 @@ const Panel = ({ title, value }: { title: string; value: unknown }) => (
 );
 
 export const App = () => {
-  const [tier, setTier] = useState<Tier>('free');
+  const [tier, setTier] = useState<Tier>('basic');
+  const [start, setStart] = useState<Start>('blank');
   const [draft, setDraft] = useState<FormDraft>({});
   const [received, setReceived] = useState<unknown>(null);
   const update = useCallback<UpdateDraft>(
@@ -23,6 +25,10 @@ export const App = () => {
   );
   const built = useMemo(() => openForm(tier), [tier]);
   const form = useConditionalForm({ form: built, value: draft, update });
+  const startFrom = (next: Start) => {
+    setStart(next);
+    setDraft(createDraft({ form: built, ...starts[next] }));
+  };
 
   return (
     <main>
@@ -32,16 +38,28 @@ export const App = () => {
           setReceived(submitForm(tier, form.answers));
         }}
       >
-        <h1>Shipping</h1>
+        <h1>New event</h1>
         <label>
-          Your organization is{' '}
-          <select value={tier} onChange={(event) => setTier(event.target.value as Tier)}>
-            <option value="free">free</option>
-            <option value="pro">pro</option>
+          Your store is{' '}
+          <select id="tier" value={tier} onChange={(event) => setTier(event.target.value as Tier)}>
+            <option value="basic">basic</option>
+            <option value="premier">premier</option>
+          </select>
+        </label>{' '}
+        <label>
+          Start from{' '}
+          <select
+            id="start"
+            value={start}
+            onChange={(event) => startFrom(event.target.value as Start)}
+          >
+            <option value="blank">nothing</option>
+            <option value="lastEvent">your last event</option>
+            <option value="paused">a form you paused</option>
           </select>
         </label>
         {form.questions.map((question) => (
-          <Question key={question.questionId} question={question} />
+          <Question key={question.key} question={question} />
         ))}
         <button type="submit" disabled={!form.valid}>
           Send

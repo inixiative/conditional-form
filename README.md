@@ -134,17 +134,17 @@ const { questions, answers, issues, valid } = displayForm({ form, draft });
 
 Call it on every change. The draft is never changed. `answersToRecord(answers)` puts each answer where its key says: `{ configuration: { rounds: 5 } }`.
 
-In React, the hook does that and adds the controls:
+In React, the hook calls it and adds the controls:
 
 ```tsx
 import { type UpdateDraft, useConditionalForm } from '@inixiative/conditional-form/react';
 
-const [value, setValue] = useState<FormDraft>({});
+const [value, setValue] = useState<FormDraft>(() => createDraft({ form, saved }));
 const update = useCallback<UpdateDraft>((patch) => setValue((draft) => ({ ...draft, ...patch })), []);
 const { questions, answers, valid } = useConditionalForm({ form, value, update });
 ```
 
-You hold the draft. `update` gets one question's change to merge, and `{ commit: true }` when the edit is finished (a tick or a pick), for a store with undo. Each question has `kind`, `shown`, `required`, `valid`, `issues`, `value`, `set`, `clear`, and `options` for the two choice kinds. [`examples/Question.tsx`](examples/Question.tsx) is a renderer to copy.
+You hold the draft: start it with `createDraft`. `update` gets one question's change to merge, and `{ commit: true }` when the edit is finished (a tick or a pick), for a store with undo. Each question has `type`, `input`, `shown`, `required`, `valid`, `issues`, `value`, `options`, `set` and `clear`. `entered` is what the draft holds, which you need to draw a range with one end filled in. Lists also have `toggle`. [`examples/Question.tsx`](examples/Question.tsx) is a renderer to copy.
 
 ## Rules it follows
 
@@ -169,4 +169,4 @@ The server does the same two steps again. What the page sent is only a draft.
 
 ## Example
 
-`bun run example` runs a shipping form that shows the draft, the answers to send and what the server keeps, side by side.
+`bun run example` runs an event form whose questions come from rows. It shows the draft, the answers to send and what the server keeps, side by side.

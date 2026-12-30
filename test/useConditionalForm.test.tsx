@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useCallback, useState } from 'react';
 import { type BuiltForm, buildForm, type FormDraft, type FormQuestion } from '../src';
 import { type UpdateDraft, useConditionalForm } from '../src/react';
-import { answerIs, checkbox, choice, organizationIs, questionIn, text } from './fixtures';
+import { answerIs, checkbox, choice, organizationIs, questionIn, several, text } from './fixtures';
 
 const build = (questions: FormQuestion[], context = {}) =>
   buildForm({ definition: { id: 'form', questions }, context });
@@ -11,11 +11,8 @@ const build = (questions: FormQuestion[], context = {}) =>
 const form = build([
   text('note', { showWhen: answerIs('gift', true) }),
   checkbox('gift'),
-  choice(
-    'extras',
-    { ribbon: answerIs('gift', true), box: undefined, bag: undefined },
-    { kind: 'multiChoice' },
-  ),
+  choice('extras', { ribbon: answerIs('gift', true), box: undefined, bag: undefined }, several),
+  text('players', { type: 'IntRange', input: 'numberRange' }),
 ]);
 
 const useHarness = () => {
@@ -30,9 +27,9 @@ const useHarness = () => {
 
 const setup = () => {
   const { result } = renderHook(useHarness);
-  const node = (questionId: string) => questionIn(result.current, questionId);
-  const write = (questionId: string, value: unknown) =>
-    act(() => (node(questionId).set as (next: unknown) => void)(value));
+  const node = (key: string) => questionIn(result.current, key);
+  const write = (key: string, value: unknown) =>
+    act(() => (node(key).set as (next: unknown) => void)(value));
   return { result, node, write };
 };
 
@@ -54,7 +51,7 @@ describe('useConditionalForm', () => {
     write('extras', ['ribbon']);
     write('gift', false);
     const extras = node('extras');
-    if (extras.kind !== 'multiChoice') throw new Error('extras is a multiChoice');
+    if (extras.type !== 'String[]') throw new Error('extras is a list');
     act(() => extras.toggle('box'));
     expect(result.current.answers.extras).toEqual(['box']);
     write('gift', true);
@@ -68,6 +65,14 @@ describe('useConditionalForm', () => {
     act(() => node('note').clear());
     expect(result.current.commits).toEqual([true, false, true]);
     expect(result.current.draft.note).toBeNull();
+  });
+
+  test('keeps half a range to draw, and sends it once both ends are in', () => {
+    const { result, node, write } = setup();
+    write('players', [8, null]);
+    expect(node('players')).toMatchObject({ entered: [8, null], value: undefined, valid: false });
+    write('players', [8, 32]);
+    expect(result.current.answers.players).toEqual([8, 32]);
   });
 
   test('follows the form it is given, and keeps its result while nothing changes', () => {
