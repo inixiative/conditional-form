@@ -40,6 +40,8 @@ const form: Form = {
 composeForm(form); // each question put together, in order
 ```
 
+`buildForm` below calls `composeForm` for you.
+
 - **`key`** is where the answer goes. Conditions read it by the same name.
 - **`type`** is what the answer is, and **`input`** is how it is entered: any name your renderer knows.
 - **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that.
@@ -125,3 +127,20 @@ const form = { id: formId, questions } as unknown as Form;
 ```
 
 An empty column counts as absent, and a column the library doesn't know stays behind. If yours are named differently, map the rows to a `Form` first.
+
+## Build one person's form
+
+```ts
+const built = buildForm({ form, context: { 'actor:User': user, 'tenant:Organization': organization } });
+```
+
+**`context`** is what conditions can read beside the answers, named by `map:Model`:
+
+```ts
+{ field: 'tenant:Organization.tier', operator: 'equals', value: 'pro' }
+```
+
+- **Tests of the context are replaced by their results**, and what they rule out is left out of the form.
+- **The browser gets only the context values that an answer is compared with.** A condition that would bring a whole record along is refused: name a field of it.
+- **Questions can be decided by later ones.** The order to work them out in comes with the form. Questions that decide each other are refused.
+- **A question this form doesn't ask is unanswered.** A condition can read it, so one question can be used in forms that ask different things.

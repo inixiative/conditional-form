@@ -1,3 +1,4 @@
+export { type BuildFormOptions, buildForm } from './core/build/buildForm';
 export { composeForm } from './core/build/composeForm';
 export type {
   ComposedForm,
@@ -8,6 +9,7 @@ export type {
   QuestionOption,
 } from './core/build/types';
 export type {
+  BuiltForm,
   ComposedOption,
   ComposedQuestion,
   JsonValue,

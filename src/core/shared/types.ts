@@ -57,3 +57,14 @@ export type ComposedQuestion = {
   requiredWhen?: Condition;
   options?: readonly ComposedOption[];
 };
+
+/** One person's form, as plain JSON for a browser. */
+export type BuiltForm = {
+  id: string;
+  /** In display order. */
+  questions: readonly ComposedQuestion[];
+  /** The order the questions are worked out in, which can differ from the one they show in. */
+  evaluationOrder: readonly string[];
+  /** The context values that answers are compared with, and no others. */
+  context: Readonly<Record<string, unknown>>;
+};
