@@ -14,13 +14,22 @@ const rounds: Question = {
     { id: 'five', value: 5, label: '5 rounds', showWhen: is('levelId', 'regional') },
   ],
 };
-const notes: Question = { key: 'notes', type: 'String', input: 'textarea', label: 'Notes' };
+const notes = { key: 'notes', type: 'String', input: 'textarea', label: 'Notes' } as const;
 
 const compose = (...questions: FormQuestion[]) => composeForm({ id: 'event', questions });
 
+/** What `notes` composes to with nothing more said about it. */
+const plainNotes = { ...notes, showWhen: true, requiredWhen: false };
+
 describe('composeForm', () => {
   test('asks the questions in the order of the form, with all their options', () => {
-    expect(compose({ question: notes }, { question: rounds })).toEqual([notes, rounds] as never);
+    const [first, second] = compose({ question: notes }, { question: rounds });
+    expect(first).toEqual(plainNotes);
+    expect(second).toMatchObject({ showWhen: rounds.showWhen, requiredWhen: false });
+    expect(second?.options?.map(({ showWhen }) => showWhen)).toEqual([
+      true,
+      is('levelId', 'regional'),
+    ]);
   });
 
   test('offers only the options the form selects, in its order', () => {
@@ -35,7 +44,7 @@ describe('composeForm', () => {
   test('takes options a question does not have itself', () => {
     const option = { value: 'loud', label: 'Loud' };
     const [question] = compose({ question: notes, options: [{ option }] });
-    expect(question?.options).toEqual([option]);
+    expect(question?.options).toEqual([{ ...option, showWhen: true }]);
   });
 
   test('adds what the form says, and leaves the question as it was', () => {
@@ -68,17 +77,15 @@ describe('composeForm', () => {
       options: [],
       question: { ...notes, id: 'q1', description: null, showWhen: null, internalNote: 'secret' },
     };
-    expect(compose({ ...row, question: { ...row.question, options: [] } })).toEqual([
-      notes,
-    ] as never);
+    expect(compose({ ...row, question: { ...row.question, options: [] } })).toEqual([plainNotes]);
     expect(compose({ ...row, question: { ...row.question, options: [option] } })).toEqual([
-      { ...notes, options: [{ id: 'a', label: 'A' }] },
-    ] as never);
+      { ...plainNotes, options: [{ id: 'a', label: 'A', showWhen: true }] },
+    ]);
   });
 
   test('keeps a condition that is false: never shown', () => {
     const [question] = compose({ question: { ...notes, showWhen: false }, requiredWhen: false });
-    expect(question).toEqual({ ...notes, showWhen: false, requiredWhen: false } as never);
+    expect(question).toEqual({ ...plainNotes, showWhen: false });
   });
 
   const refused: Record<string, [string[], string]> = {

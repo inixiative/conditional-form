@@ -41,8 +41,8 @@ export type OptionPick =
 export type ComposedOption = OptionPick & {
   label: string;
   description?: string;
-  /** When the option is offered. Absent: always. */
-  showWhen?: Condition;
+  /** When the option is offered; `true` for always. */
+  showWhen: Condition;
 };
 
 export type ComposedQuestion = {
@@ -51,10 +51,10 @@ export type ComposedQuestion = {
   input: string;
   label: string;
   description?: string;
-  /** When the question applies. Absent: always. */
-  showWhen?: Condition;
-  /** When an answer is required. Absent: never. */
-  requiredWhen?: Condition;
+  /** When the question applies; `true` for always. */
+  showWhen: Condition;
+  /** When an answer is required; `false` for never. */
+  requiredWhen: Condition;
   options?: readonly ComposedOption[];
 };
 
