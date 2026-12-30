@@ -8,6 +8,8 @@ export type Option = OptionPick & {
   description?: string | null;
   /** When the option is offered. Absent: always. */
   conditions?: Condition | null;
+  /** Whether picking it asks for text, answered at the question's key with `WriteIn` after it. */
+  writeIn?: boolean | null;
 };
 
 export type Question = {
