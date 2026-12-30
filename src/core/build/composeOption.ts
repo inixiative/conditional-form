@@ -1,6 +1,6 @@
+import { andCondition } from '@inixiative/json-rules';
 import { isNil, omitBy } from 'es-toolkit';
 import type { ComposedOption } from '../shared/types';
-import { combineConditions } from './combineConditions';
 import type { FormOption } from './types';
 
 export const composeOption = ({ option, showWhen }: FormOption): ComposedOption => {
@@ -10,7 +10,7 @@ export const composeOption = ({ option, showWhen }: FormOption): ComposedOption 
     value,
     label,
     description,
-    showWhen: combineConditions(option.showWhen, showWhen),
+    showWhen: andCondition([option.showWhen ?? true, showWhen ?? true]),
   };
   return omitBy(composed, isNil) as ComposedOption;
 };

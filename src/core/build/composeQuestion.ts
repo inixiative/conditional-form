@@ -1,6 +1,6 @@
+import { andCondition } from '@inixiative/json-rules';
 import { isNil, omitBy } from 'es-toolkit';
 import type { ComposedQuestion } from '../shared/types';
-import { combineConditions } from './combineConditions';
 import { composeOption } from './composeOption';
 import type { FormQuestion } from './types';
 
@@ -17,8 +17,8 @@ export const composeQuestion = (asked: FormQuestion): ComposedQuestion => {
     input,
     label,
     description: asked.description ?? question.description,
-    showWhen: combineConditions(question.showWhen, asked.showWhen),
-    requiredWhen: asked.requiredWhen,
+    showWhen: andCondition([question.showWhen ?? true, asked.showWhen ?? true]),
+    requiredWhen: asked.requiredWhen ?? false,
     options: chosen?.length ? chosen.map(composeOption) : undefined,
   };
   return omitBy(composed, isNil) as ComposedQuestion;
