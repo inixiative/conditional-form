@@ -10,6 +10,8 @@ export const composeOption = (option: Option | OptionValue): ComposedOption => {
     !isNil(id) || isOptionValue(value),
     `the option ${label} needs an id, or text or a number as its value`,
   );
-  const composed = { id, value, label, description, conditions: conditions ?? true };
-  return omitBy(composed, isNil) as ComposedOption;
+  return omitBy(
+    { id, value, label, description, conditions: conditions ?? true },
+    isNil,
+  ) as ComposedOption;
 };

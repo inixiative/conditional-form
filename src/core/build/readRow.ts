@@ -14,9 +14,9 @@ export const readRow = <P extends Part>(part: P, row: unknown): Record<Column<P>
     // An option can come from Json, which leaves out what it has nothing for. A loaded row does not.
     const isLoaded = part === 'option' || !columns[name] || Object.hasOwn(row, column);
     invariant(isLoaded, `a ${part} has no column ${column}, which the settings name for ${name}`);
-    const stored: unknown = readOwnPath(row, path);
-    const value = stored === '' ? undefined : stored;
-    invariant(!isNeeded || !isNil(value), `a ${part} has no ${path}`);
-    return value;
+    const value: unknown = readOwnPath(row, path);
+    const isEmpty = isNil(value) || value === '';
+    invariant(!isNeeded || !isEmpty, `a ${part} has no ${path}`);
+    return isEmpty ? undefined : value;
   });
 };

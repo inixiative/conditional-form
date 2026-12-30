@@ -6,7 +6,7 @@ import { validateKeys } from './validateKeys';
 
 /** A form from questions you already have, in order. Throws when two would answer in the same place. */
 export const composeFreeForm = (questions: readonly Question[]): ComposedQuestion[] => {
-  const asked = questions.flatMap(addWriteIn);
-  validateKeys(asked.map(({ key }) => key));
-  return asked.map(composeQuestion);
+  const withWriteIns = questions.flatMap(addWriteIn);
+  validateKeys(withWriteIns.map(({ key }) => key));
+  return withWriteIns.map(composeQuestion);
 };
