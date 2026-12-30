@@ -1,7 +1,7 @@
 import { listFields, pathSegments } from '@inixiative/json-rules';
 import { castArray, get, isObject, set } from 'es-toolkit/compat';
 import type { ComposedQuestion } from '../shared/types';
-import { listShowConditions } from './listShowConditions';
+import { listDecidingConditions } from './listDecidingConditions';
 
 /** The context values that a form still compares answers with, as the browser will have them. Throws
  *  on an object, which would bring its other fields along. */
@@ -11,8 +11,8 @@ export const pickComparedContext = (
 ): Record<string, unknown> => {
   const picked: Record<string, unknown> = {};
   const conditions = questions.flatMap((question) => [
-    ...listShowConditions(question),
-    question.requiredWhen,
+    ...listDecidingConditions(question),
+    question.required,
   ]);
   for (const path of conditions.flatMap((condition) => listFields(condition))) {
     const segments = pathSegments(path);

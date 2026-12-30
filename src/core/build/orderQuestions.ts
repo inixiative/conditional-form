@@ -1,6 +1,6 @@
 import type { ComposedQuestion } from '../shared/types';
 import { listAnswersRead } from './listAnswersRead';
-import { listShowConditions } from './listShowConditions';
+import { listDecidingConditions } from './listDecidingConditions';
 
 /** The questions, each after the ones that decide it. Throws when questions decide each other. */
 export const orderQuestions = (questions: readonly ComposedQuestion[]): ComposedQuestion[] => {
@@ -17,7 +17,7 @@ export const orderQuestions = (questions: readonly ComposedQuestion[]): Composed
         `questions decide each other: ${[...path.slice(start), key].join(' reads ')}`,
       );
     path.push(key);
-    for (const condition of listShowConditions(question))
+    for (const condition of listDecidingConditions(question))
       for (const read of listAnswersRead(condition, byKey.keys()))
         visit(byKey.get(read) as ComposedQuestion);
     path.pop();

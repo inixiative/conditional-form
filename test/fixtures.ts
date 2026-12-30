@@ -15,8 +15,9 @@ export const text = (key: string, rest: Partial<ComposedQuestion> = {}): Compose
   type: 'String',
   input: 'text',
   label: key,
-  showWhen: true,
-  requiredWhen: false,
+  conditions: true,
+  required: false,
+  reask: false,
   ...rest,
 });
 
@@ -31,16 +32,10 @@ export const choice = (
 ): ComposedQuestion =>
   text(key, {
     input: 'select',
-    options: Object.entries(options).map(([id, showWhen]) => ({
+    options: Object.entries(options).map(([id, conditions]) => ({
       id,
       label: id,
-      showWhen: showWhen ?? true,
+      conditions: conditions ?? true,
     })),
     ...rest,
   });
-
-/** A form that asks each question once, as it is. */
-export const formOf = (questions: readonly ComposedQuestion[]) => ({
-  id: 'form',
-  questions: questions.map(({ requiredWhen, ...question }) => ({ question, requiredWhen })),
-});

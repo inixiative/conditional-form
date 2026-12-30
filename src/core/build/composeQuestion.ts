@@ -1,25 +1,31 @@
-import { andCondition } from '@inixiative/json-rules';
-import { isNil, omitBy } from 'es-toolkit';
+import { invariant, isNil, omitBy } from 'es-toolkit';
+import { isAnswer } from '../shared/isAnswer';
 import type { ComposedQuestion } from '../shared/types';
 import { composeOption } from './composeOption';
-import type { FormQuestion } from './types';
+import type { Question } from './types';
+import { validateName } from './validateName';
 
-/** Copies the fields it names and no others: a stored row can carry more than a form should. */
-export const composeQuestion = (asked: FormQuestion): ComposedQuestion => {
-  const { question } = asked;
-  const { key, type, input, label } = question;
-  const chosen = asked.options?.length
-    ? asked.options
-    : question.options?.map((option) => ({ option }));
+/** Copies the fields it names and no others: a question can carry more than a form should. */
+export const composeQuestion = (question: Question): ComposedQuestion => {
+  const { key, type, input, label, description, conditions, required, reask, options } = question;
+  invariant(label, `${key} has no label`);
+  validateName(key, 'type', type);
+  validateName(key, 'input', input);
+  invariant(
+    isNil(question.default) || isAnswer(question, question.default),
+    `the default of ${key}, ${JSON.stringify(question.default)}, is not a ${type}`,
+  );
   const composed = {
     key,
     type,
     input,
     label,
-    description: asked.description ?? question.description,
-    showWhen: andCondition([question.showWhen ?? true, asked.showWhen ?? true]),
-    requiredWhen: asked.requiredWhen ?? false,
-    options: chosen?.length ? chosen.map(composeOption) : undefined,
+    description,
+    conditions: conditions ?? true,
+    required: required ?? false,
+    default: question.default,
+    reask: reask ?? false,
+    options: options?.length ? options.map(composeOption) : undefined,
   };
   return omitBy(composed, isNil) as ComposedQuestion;
 };
