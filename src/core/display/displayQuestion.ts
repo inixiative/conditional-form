@@ -9,7 +9,7 @@ export const displayQuestion = (
   holds: Holds,
 ): DisplayedQuestion => {
   const { status, value } = workedOut;
-  const required = status === 'shown' && requiredWhen !== undefined && holds(requiredWhen);
+  const required = status === 'shown' && holds(requiredWhen);
   const unticked = question.type === 'Boolean' && value === false;
   const missing = required && (unticked || isUnanswered(question.type, value));
   const issue = workedOut.issue ?? (missing ? 'required' : undefined);

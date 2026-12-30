@@ -1,8 +1,14 @@
 import type { Condition } from '@inixiative/json-rules';
-import type { Answers, AnswerValue, ComposedOption, ComposedQuestion } from '../shared/types';
+import type {
+  Answers,
+  AnswerValue,
+  ComposedOption,
+  ComposedQuestion,
+  OptionPick,
+} from '../shared/types';
 
 /** An option on display: its show condition has done its work. */
-export type OfferedOption = ComposedOption & { showWhen?: undefined };
+export type OfferedOption = OptionPick & Pick<ComposedOption, 'label' | 'description'>;
 
 export type IssueCode = 'required' | 'invalidType' | 'invalidRange';
 
@@ -29,5 +35,5 @@ export type DisplayedForm = {
   valid: boolean;
 };
 
-/** Whether a condition holds for the answers so far. An absent one always does. */
-export type Holds = (condition: Condition | undefined) => boolean;
+/** Whether a condition holds for the answers so far. */
+export type Holds = (condition: Condition) => boolean;

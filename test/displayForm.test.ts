@@ -218,8 +218,8 @@ describe('displayForm', () => {
     const plan = text('plan', {
       input: 'select',
       options: [
-        { id: 'opt-1', value: 5, label: 'Five' },
-        { value: 'none', label: 'None' },
+        { id: 'opt-1', value: 5, label: 'Five', showWhen: true },
+        { value: 'none', label: 'None', showWhen: true },
       ],
     });
     const questions = [plan, text('why', { showWhen: answerIs('plan', 'opt-1') })];

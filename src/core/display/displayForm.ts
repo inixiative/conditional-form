@@ -24,7 +24,7 @@ export const displayForm = ({ form, draft, checkOptions }: DisplayFormOptions): 
   const answers: Answers = {};
   let data = form.context;
   const options = { now: new Date(), ...checkOptions };
-  const holds: Holds = (condition = true) =>
+  const holds: Holds = (condition) =>
     mapTests(condition, (test) => attempt(() => check(test, data, options))[1] === true) === true;
 
   const questionsByKey = new Map(form.questions.map((question) => [question.key, question]));
