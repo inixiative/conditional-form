@@ -1,12 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { Condition } from '@inixiative/json-rules';
 import { composeForm, type FormQuestion, type Question } from '../src';
-
-const is = (field: string, value: string | boolean): Condition => ({
-  field,
-  operator: 'equals',
-  value,
-});
+import { answerIs as is } from './fixtures';
 
 const rounds: Question = {
   key: 'configuration.rounds',
@@ -22,7 +16,7 @@ const rounds: Question = {
 };
 const notes: Question = { key: 'notes', type: 'String', input: 'textarea', label: 'Notes' };
 
-const compose = (...questions: FormQuestion[]) => composeForm({ id: 'event', questions }).questions;
+const compose = (...questions: FormQuestion[]) => composeForm({ id: 'event', questions });
 
 describe('composeForm', () => {
   test('asks the questions in the order of the form, with all their options', () => {
@@ -64,7 +58,7 @@ describe('composeForm', () => {
   });
 
   test('takes stored rows: empty columns are absent, and other columns stay behind', () => {
-    const option = { id: 'a', value: null, label: 'A', description: null, showWhen: null };
+    const option = { id: 'a', value: null, label: 'A', description: null, showWhen: null, cost: 9 };
     const row = {
       id: 'form-question-1',
       position: 1,
@@ -80,6 +74,11 @@ describe('composeForm', () => {
     expect(compose({ ...row, question: { ...row.question, options: [option] } })).toEqual([
       { ...notes, options: [{ id: 'a', label: 'A' }] },
     ] as never);
+  });
+
+  test('keeps a condition that is false: never shown', () => {
+    const [question] = compose({ question: { ...notes, showWhen: false }, requiredWhen: false });
+    expect(question).toEqual({ ...notes, showWhen: false, requiredWhen: false } as never);
   });
 
   const refused: Record<string, [string[], string]> = {

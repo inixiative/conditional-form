@@ -1,11 +1,12 @@
 import { type CheckOptions, type Condition, check } from '@inixiative/json-rules';
+import { mapTests } from '../shared/mapTests';
 import type { BuiltForm, ComposedQuestion } from '../shared/types';
 import { composeForm } from './composeForm';
 import { keepQuestion } from './keepQuestion';
 import { listAnswersRead } from './listAnswersRead';
-import { mapTests } from './mapTests';
 import { orderQuestions } from './orderQuestions';
 import { pickComparedContext } from './pickComparedContext';
+import { refuseContextInList } from './refuseContextInList';
 import type { Form } from './types';
 
 export type BuildFormOptions = {
@@ -23,33 +24,31 @@ export const buildForm = ({ form, context, checkOptions }: BuildFormOptions): Bu
   if (misnamed !== undefined)
     throw new Error(`name the context by map:Model (actor:User), not ${misnamed}`);
 
-  const { id, questions: asked } = composeForm(form);
-  const order = orderQuestions(asked);
+  const asked = composeForm(form);
   const options = { now: new Date(), ...checkOptions };
-  const byKey = new Map(asked.map((question) => [question.key, question]));
-  const open = new Set(order);
+  const kept = new Map<string, ComposedQuestion>();
   const apply = (condition: Condition) =>
-    mapTests(condition, (test) =>
-      listAnswersRead(test, open).length > 0 ? test : check(test, context, options) === true,
-    );
-
-  for (const key of order) {
-    const question = keepQuestion(byKey.get(key) as ComposedQuestion, apply);
-    if (question) byKey.set(key, question);
-    else open.delete(key);
-  }
-
-  const questions = asked
-    .filter(({ key }) => open.has(key))
-    .map(({ key }): ComposedQuestion => {
-      const question = byKey.get(key) as ComposedQuestion;
-      if (question.requiredWhen === undefined) return question;
-      return { ...question, requiredWhen: apply(question.requiredWhen) };
+    mapTests(condition, (test) => {
+      if (listAnswersRead(test, kept.keys()).length === 0)
+        return check(test, context, options) === true;
+      refuseContextInList(test);
+      return test;
     });
+
+  for (const each of orderQuestions(asked)) {
+    const question = keepQuestion(each, apply);
+    if (question) kept.set(question.key, question);
+  }
+  const questions = asked.flatMap(({ key }): ComposedQuestion[] => {
+    const question = kept.get(key);
+    if (!question) return [];
+    if (question.requiredWhen === undefined) return [question];
+    return [{ ...question, requiredWhen: apply(question.requiredWhen) }];
+  });
   return {
-    id,
+    id: form.id,
     questions,
-    evaluationOrder: [...open],
+    evaluationOrder: [...kept.keys()],
     context: pickComparedContext(questions, context),
   };
 };
