@@ -1,5 +1,4 @@
 import { listFields, pathSegments } from '@inixiative/json-rules';
-import { isNotNil } from 'es-toolkit';
 import { castArray, get, isObject, set } from 'es-toolkit/compat';
 import type { ComposedQuestion } from '../shared/types';
 import { listShowConditions } from './listShowConditions';
@@ -13,7 +12,7 @@ export const pickComparedContext = (
   const picked: Record<string, unknown> = {};
   const conditions = questions.flatMap((question) => [
     ...listShowConditions(question),
-    ...[question.requiredWhen].filter(isNotNil),
+    question.requiredWhen,
   ]);
   for (const path of conditions.flatMap((condition) => listFields(condition))) {
     const segments = pathSegments(path);

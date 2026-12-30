@@ -15,6 +15,8 @@ export const text = (key: string, rest: Partial<ComposedQuestion> = {}): Compose
   type: 'String',
   input: 'text',
   label: key,
+  showWhen: true,
+  requiredWhen: false,
   ...rest,
 });
 
@@ -32,7 +34,7 @@ export const choice = (
     options: Object.entries(options).map(([id, showWhen]) => ({
       id,
       label: id,
-      ...(showWhen !== undefined && { showWhen }),
+      showWhen: showWhen ?? true,
     })),
     ...rest,
   });

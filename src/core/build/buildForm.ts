@@ -41,9 +41,7 @@ export const buildForm = ({ form, context, checkOptions }: BuildFormOptions): Bu
   }
   const questions = asked.flatMap(({ key }): ComposedQuestion[] => {
     const question = kept.get(key);
-    if (!question) return [];
-    if (question.requiredWhen === undefined) return [question];
-    return [{ ...question, requiredWhen: apply(question.requiredWhen) }];
+    return question ? [{ ...question, requiredWhen: apply(question.requiredWhen) }] : [];
   });
   return {
     id: form.id,
