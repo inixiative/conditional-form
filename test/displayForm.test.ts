@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { type Condition, check } from '@inixiative/json-rules';
+import { isNull, omitBy } from 'es-toolkit';
 import {
+  type AnswerValue,
   answersToRecord,
   buildForm,
   type ComposedQuestion,
@@ -9,24 +11,16 @@ import {
   displayForm,
   type ValueType,
 } from '../src';
-import {
-  answered,
-  answerIs,
-  checkbox,
-  choice,
-  formOf,
-  organizationIs,
-  several,
-  text,
-} from './fixtures';
+import { answered, answerIs, checkbox, choice, organizationIs, several, text } from './fixtures';
 
 const ofType = (key: string, type: ValueType) => text(key, { type });
+const range = (key: string, type: ValueType = 'Int[]') => text(key, { type, input: 'range' });
 
 const display = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
   context: Record<string, unknown> = {},
-) => displayForm({ form: buildForm({ form: formOf(questions), context }), draft });
+) => displayForm({ form: buildForm({ questions, context }), draft });
 
 const questionIn = (form: DisplayedForm, key: string): DisplayedQuestion => {
   const question = form.questions.find((each) => each.key === key);
@@ -36,7 +30,7 @@ const questionIn = (form: DisplayedForm, key: string): DisplayedQuestion => {
 
 describe('displayForm', () => {
   test('keeps a hidden answer in the draft and out of what is sent', () => {
-    const questions = [text('why', { showWhen: answerIs('leaving', true) }), checkbox('leaving')];
+    const questions = [text('why', { conditions: answerIs('leaving', true) }), checkbox('leaving')];
     const draft = Object.freeze({ leaving: false, why: 'moving' });
     expect(display(questions, draft).answers).toEqual({ leaving: false });
     expect(display(questions, { ...draft, leaving: true }).answers).toEqual({
@@ -53,7 +47,7 @@ describe('displayForm', () => {
   const shipping = [
     delivery,
     text('country'),
-    text('note', { showWhen: answerIs('delivery', 'post') }),
+    text('note', { conditions: answerIs('delivery', 'post') }),
   ];
 
   test('offers the options that apply', () => {
@@ -70,18 +64,14 @@ describe('displayForm', () => {
   });
 
   test('sends nothing when no option is left, even if required', () => {
-    const form = display([{ ...delivery, requiredWhen: true }, text('country')], { country: 'JP' });
+    const form = display([{ ...delivery, required: true }, text('country')], { country: 'JP' });
     expect(questionIn(form, 'delivery')).toMatchObject({ status: 'hidden', value: undefined });
     expect(form).toMatchObject({ answers: { country: 'JP' }, valid: true });
   });
 
   test('treats a pick that is no longer offered as unanswered', () => {
     const questions = [
-      choice(
-        'size',
-        { s: undefined, m: undefined, l: answerIs('tall', true) },
-        { requiredWhen: true },
-      ),
+      choice('size', { s: undefined, m: undefined, l: answerIs('tall', true) }, { required: true }),
       checkbox('tall'),
     ];
     const form = display(questions, { size: 'l', tall: false });
@@ -99,7 +89,7 @@ describe('displayForm', () => {
   });
 
   test('reads a checkbox as true or false, and needs a tick when required', () => {
-    const agree = checkbox('agree', { requiredWhen: true });
+    const agree = checkbox('agree', { required: true });
     expect(display([agree], {})).toMatchObject({ answers: { agree: false }, valid: false });
     expect(display([agree], { agree: true }).valid).toBe(true);
   });
@@ -107,8 +97,8 @@ describe('displayForm', () => {
   test('requires from the finished answers, both ways round', () => {
     const exists = { operator: 'exists' };
     const questions = [
-      text('email', { requiredWhen: answered('phone', exists) }),
-      text('phone', { requiredWhen: answered('email', exists) }),
+      text('email', { required: answered('phone', exists) }),
+      text('phone', { required: answered('email', exists) }),
     ];
     expect(display(questions, {}).valid).toBe(true);
     expect(display(questions, { email: 'a@b.c' }).issues).toEqual([
@@ -117,8 +107,12 @@ describe('displayForm', () => {
   });
 
   test('reads the context, which a draft cannot replace', () => {
-    const showWhen = { field: 'actor:User.role', operator: 'equals', value: 'admin' } as Condition;
-    const questions = [text('audit', { showWhen })];
+    const conditions = {
+      field: 'actor:User.role',
+      operator: 'equals',
+      value: 'admin',
+    } as Condition;
+    const questions = [text('audit', { conditions })];
     const draft = { audit: 'x', 'actor:User': { role: 'admin' } };
     expect(display(questions, draft, { 'actor:User': { role: 'guest' } }).answers).toEqual({});
     expect(display(questions, draft, { 'actor:User': { role: 'admin' } }).answers).toEqual({
@@ -129,14 +123,13 @@ describe('displayForm', () => {
   const wrong: [ValueType, unknown][] = [
     ['Int', '12'],
     ['Int', 1.5],
-    ['Decimal', Number.NaN],
+    ['Float', Number.NaN],
     ['String', 5],
     ['Boolean', 'yes'],
     ['DateTime', '2027-03-05T18:00'],
     ['DateTime', '2027-02-30T18:00Z'],
     ['String[]', 'a'],
     ['Int[]', [1, '2']],
-    ['Json', () => 1],
   ];
   for (const [type, entered] of wrong)
     test(`refuses ${String(entered)} as a ${type}`, () => {
@@ -147,12 +140,11 @@ describe('displayForm', () => {
 
   const right: [ValueType, unknown][] = [
     ['Int', 12],
-    ['Decimal', 12.5],
+    ['Float', 12.5],
     ['DateTime', '2027-03-05T18:00:00.000-05:00'],
     ['String[]', ['a', 'b']],
-    ['Json', { lines: ['1 Main St'], floor: null }],
-    ['IntRange', [8, 8]],
-    ['DateRange', ['2027-03-01', '2027-03-05']],
+    ['DateTime', '2027-03-01'],
+    ['Boolean[]', [true, false]],
   ];
   for (const [type, entered] of right)
     test(`takes ${JSON.stringify(entered)} as a ${type}`, () => {
@@ -164,21 +156,28 @@ describe('displayForm', () => {
 
   const ranges: Record<string, [unknown, object[]]> = {
     'half filled in': [[8, null], [{ key: 'a', code: 'invalidRange' }]],
+    'with three ends': [[1, 2, 9], [{ key: 'a', code: 'invalidRange' }]],
     'the wrong way round': [[9, 3], [{ key: 'a', code: 'invalidRange' }]],
     'cleared at both ends': [[null, null], []],
   };
   for (const [name, [entered, issues]] of Object.entries(ranges))
     test(`does not send a range ${name}`, () => {
-      const form = display([ofType('a', 'IntRange')], { a: entered });
+      const form = display([range('a')], { a: entered });
       expect([form.answers, form.issues]).toEqual([{}, issues] as never);
     });
+
+  test('takes a range of numbers or dates', () => {
+    const questions = [range('a'), range('b', 'DateTime[]')];
+    const draft = { a: [8, 8], b: ['2027-03-01', '2027-03-05'] };
+    expect(display(questions, draft)).toMatchObject({ valid: true, answers: draft });
+  });
 
   test('reads an earlier range, both ends included', () => {
     const inRange = answered('seats', { operator: 'between', path: 'players' });
     const questions = [
-      ofType('players', 'IntRange'),
+      range('players'),
       ofType('seats', 'Int'),
-      text('note', { showWhen: inRange }),
+      text('note', { conditions: inRange }),
     ];
     const noteShows = (seats: number | null, players: unknown = [8, 32]) =>
       questionIn(display(questions, { players, seats }), 'note').status === 'shown';
@@ -193,10 +192,10 @@ describe('displayForm', () => {
       choice(
         tools,
         { crm: undefined, bi: undefined },
-        { ...several, showWhen: answerIs(role, 'admin') },
+        { ...several, conditions: answerIs(role, 'admin') },
       ),
       text('why', {
-        showWhen: {
+        conditions: {
           if: answered(tools, { operator: 'contains', value: 'bi' }),
           then: false,
           else: true,
@@ -218,11 +217,11 @@ describe('displayForm', () => {
     const plan = text('plan', {
       input: 'select',
       options: [
-        { id: 'opt-1', value: 5, label: 'Five', showWhen: true },
-        { value: 'none', label: 'None', showWhen: true },
+        { id: 'opt-1', value: 5, label: 'Five', conditions: true },
+        { value: 'none', label: 'None', conditions: true },
       ],
     });
-    const questions = [plan, text('why', { showWhen: answerIs('plan', 'opt-1') })];
+    const questions = [plan, text('why', { conditions: answerIs('plan', 'opt-1') })];
     const pick = (value: unknown) => display(questions, { plan: value, why: 'x' }).answers;
     expect(pick('opt-1')).toEqual({ plan: 'opt-1', why: 'x' });
     expect(pick('none')).toEqual({ plan: 'none' });
@@ -231,18 +230,18 @@ describe('displayForm', () => {
 
   const breaking: Record<string, [Condition, unknown]> = {
     'text read as a date': [
-      answered('meta.when', { dateOperator: 'before', value: '2026-01-01' }),
-      { when: 'soon' },
+      answered('meta', { dateOperator: 'before', value: '2026-01-01' }),
+      'soon',
     ],
     'one value read as a list': [
       answered('meta', { arrayOperator: 'any', condition: { field: '$', operator: 'exists' } }),
-      5,
+      'x',
     ],
     'one value read as a range': [answered('seats', { operator: 'between', path: 'meta' }), 'x'],
   };
-  for (const [name, [showWhen, meta]] of Object.entries(breaking))
+  for (const [name, [conditions, meta]] of Object.entries(breaking))
     test(`a draft can't stop the form with ${name}`, () => {
-      const questions = [ofType('meta', 'Json'), ofType('seats', 'Int'), text('b', { showWhen })];
+      const questions = [text('meta'), ofType('seats', 'Int'), text('b', { conditions })];
       expect(display(questions, { meta, seats: 3, b: 'x' }).answers).toEqual({
         meta,
         seats: 3,
@@ -250,29 +249,82 @@ describe('displayForm', () => {
     });
 
   test('fails only the test that an answer breaks, as the built form does', () => {
-    const early = answered('meta.when', { dateOperator: 'before', value: '2026-01-01' });
+    const early = answered('meta', { dateOperator: 'before', value: '2026-01-01' });
     const given = answered('meta', { operator: 'exists' });
     const isPro = organizationIs('tier', 'pro');
     const questions = [
-      ofType('meta', 'Json'),
-      text('a', { requiredWhen: { any: [early, given] } }),
-      text('b', { showWhen: { any: [early, isPro] } }),
+      text('meta'),
+      text('a', { required: { any: [early, given] } }),
+      text('b', { conditions: { any: [early, isPro] } }),
     ];
     const context = { 'tenant:Organization': { tier: 'pro' } };
-    const form = display(questions, { meta: { when: 'soon' }, b: 'x' }, context);
+    const form = display(questions, { meta: 'soon', b: 'x' }, context);
     expect(form.issues).toEqual([{ key: 'a', code: 'required' }]);
     expect(form.answers).toMatchObject({ b: 'x' });
   });
 
   test('takes a draft that is nothing, or nested too deep to read', () => {
-    const questions = [{ ...ofType('a', 'Json'), requiredWhen: true }];
-    const form = buildForm({ form: formOf(questions), context: {} });
+    const questions = [text('a', { required: true })];
+    const form = buildForm({ questions, context: {} });
     for (const draft of [null, undefined])
       expect(displayForm({ form, draft }).issues).toEqual([{ key: 'a', code: 'required' }]);
     const deep = JSON.parse('['.repeat(50_000) + ']'.repeat(50_000));
     expect(displayForm({ form, draft: { a: deep } }).issues).toEqual([
       { key: 'a', code: 'invalidType' },
     ]);
+  });
+
+  describe('a default', () => {
+    const size = choice('size', { s: undefined, l: answerIs('tall', true) }, { required: true });
+    const asked = { default: 'l', reask: answerIs('unsure', true) };
+    const questions = [{ ...size, ...asked }, checkbox('tall'), checkbox('unsure')];
+
+    test('is sent without being shown, whatever the page sends', () => {
+      const form = display([text('source', { default: 'web' })], { source: 'forged' });
+      expect(questionIn(form, 'source')).toMatchObject({ status: 'automatic', value: 'web' });
+      expect(form.answers).toEqual({ source: 'web' });
+      expect(display([checkbox('a', { default: false, required: true })], {})).toMatchObject({
+        valid: true,
+        answers: { a: false },
+      });
+    });
+
+    test('is filled in when the question is asked again, and can be changed', () => {
+      const draft = { tall: true, unsure: true };
+      expect(questionIn(display(questions, draft), 'size')).toMatchObject({
+        status: 'shown',
+        value: 'l',
+      });
+      expect(display(questions, { ...draft, size: 's' }).answers).toMatchObject({ size: 's' });
+      expect(display(questions, { ...draft, unsure: false, size: 's' }).answers).toMatchObject({
+        size: 'l',
+      });
+    });
+
+    test('stays cleared on the server', () => {
+      const again = [text('a', { default: 'x', reask: true })];
+      const page = display(again, { a: '' });
+      expect(page.answers).toEqual({ a: null });
+      expect(display(again, page.answers)).toEqual(page);
+      const exists = answered('a', { operator: 'exists' });
+      expect(
+        questionIn(display([...again, text('b', { conditions: exists })], { a: null }), 'b').status,
+      ).toBe('hidden');
+    });
+
+    test('that is not offered is not used', () => {
+      const three = {
+        ...size,
+        options: [...(choice('_', { m: undefined }).options ?? []), ...(size.options ?? [])],
+      };
+      const form = display([{ ...three, default: 'l' }, checkbox('tall')], { tall: false });
+      expect(questionIn(form, 'size')).toMatchObject({ status: 'shown', issue: 'required' });
+      expect(display([{ ...three, default: 'l' }, checkbox('tall')], { tall: true })).toMatchObject(
+        {
+          answers: { size: 'l', tall: true },
+        },
+      );
+    });
   });
 
   test('sends no blanks', () => {
@@ -284,37 +336,31 @@ describe('displayForm', () => {
 
   test('puts the ends of a range in order of time', () => {
     const [late, early] = ['2027-03-01T10:00:00+05:00', '2027-03-01T09:00:00Z'];
-    const issuesOf = (a: unknown) => display([ofType('a', 'DateTimeRange')], { a }).issues.length;
+    const issuesOf = (a: unknown) => display([range('a', 'DateTime[]')], { a }).issues.length;
     expect([issuesOf([late, early]), issuesOf([early, late])]).toEqual([0, 1]);
   });
 
   test('shows no conditions', () => {
     const questions = [
-      choice('a', { x: answerIs('b', 'y') }, { showWhen: answerIs('b', 'y') }),
+      choice('a', { x: answerIs('b', 'y') }, { conditions: answerIs('b', 'y'), default: 'x' }),
       text('b'),
     ];
-    expect(JSON.stringify(display(questions, { b: 'y' }))).not.toContain('showWhen');
+    expect(JSON.stringify(display(questions, { b: 'y' }))).not.toMatch(/conditions|reask|default/);
   });
 
   test('reads the clock it is given, and the current time without one', () => {
-    const showWhen = answered('day', { dateOperator: 'before', value: { ago: { days: 3 } } });
-    const questions = [ofType('day', 'Date'), text('b', { showWhen })];
-    const form = buildForm({ form: formOf(questions), context: {} });
+    const conditions = answered('day', { dateOperator: 'before', value: { ago: { days: 3 } } });
+    const questions = [ofType('day', 'DateTime'), text('b', { conditions })];
+    const form = buildForm({ questions, context: {} });
     const draft = { day: '2020-01-01', b: 'x' };
     const checkOptions = { now: new Date('2020-01-02T00:00:00Z') };
     expect(displayForm({ form, draft }).answers).toEqual(draft);
     expect(displayForm({ form, draft, checkOptions }).answers).toEqual({ day: '2020-01-01' });
   });
 
-  test('false and an empty list are answers to a Json question', () => {
-    const questions = [{ ...ofType('a', 'Json'), requiredWhen: true }];
-    expect(display(questions, { a: false })).toMatchObject({ valid: true, answers: { a: false } });
-    expect(display(questions, { a: [] })).toMatchObject({ valid: true, answers: { a: [] } });
-  });
-
   test('puts an answer where its key says, for conditions and for the record', () => {
     const questions = [
-      text('note', { showWhen: answerIs('configuration.rounds', 5) }),
+      text('note', { conditions: answerIs('configuration.rounds', 5) }),
       ofType('configuration.rounds', 'Int'),
     ];
     const { answers } = display(questions, { 'configuration.rounds': 5, note: 'x' });
@@ -325,8 +371,8 @@ describe('displayForm', () => {
     test(`refuses ${date} as a date, with a condition on it`, () => {
       const early = answered('on', { dateOperator: 'before', value: '2026-01-01' });
       const questions: ComposedQuestion[] = [
-        ofType('on', 'Date'),
-        text('why', { showWhen: early }),
+        ofType('on', 'DateTime'),
+        text('why', { conditions: early }),
       ];
       const form = display(questions, { on: date, why: 'x' });
       expect(form.answers).toEqual({});
@@ -351,25 +397,37 @@ const expected = (
 ) => {
   const answers: Record<string, unknown> = {};
   const holds = (condition?: Condition) =>
-    condition === undefined || check(condition, { ...context, ...answers }) === true;
+    condition === undefined ||
+    check(condition, { ...context, ...omitBy(answers, isNull) }) === true;
   const shown: ComposedQuestion[] = [];
   for (const question of questions) {
     const { key, type } = question;
-    if (!holds(question.showWhen)) continue;
-    const entered = draft[key];
+    if (!holds(question.conditions)) continue;
+    const hasDefault = question.default !== undefined;
+    const allowed = question.options?.filter((o) => holds(o.conditions)).map((o) => o.id);
+    const isOffered = [question.default]
+      .flat()
+      .every((id) => allowed?.includes(id as string) ?? true);
+    if (hasDefault && isOffered && !holds(question.reask)) {
+      answers[key] = question.default;
+      continue;
+    }
+    const entered = key in draft ? draft[key] : question.default;
     let value: unknown = type === 'Boolean' ? entered === true : (entered ?? undefined);
     if (question.options) {
-      const offered = question.options.filter((o) => holds(o.showWhen)).map((o) => o.id);
+      const offered = question.options.filter((o) => holds(o.conditions)).map((o) => o.id);
       if (offered.length === 0) continue;
-      if (type === 'String[]') value = offered.filter((id) => (entered as unknown[]).includes(id));
+      if (type === 'String[]')
+        value = offered.filter((id) => ((entered ?? []) as unknown[]).includes(id));
       else if (offered.length === 1) value = offered[0];
       else if (!offered.includes(value as string)) value = undefined;
       if (type === 'String[]' || offered.length > 1) shown.push(question);
     } else shown.push(question);
     if (value !== undefined && !(Array.isArray(value) && value.length === 0)) answers[key] = value;
+    else if (hasDefault) answers[key] = null;
   }
   const missing = shown
-    .filter(({ requiredWhen }) => requiredWhen !== undefined && holds(requiredWhen))
+    .filter(({ required }) => required !== undefined && holds(required))
     .map(({ key }) => key)
     .filter((key) => !answers[key]);
   return { answers, missing };
@@ -403,32 +461,35 @@ describe('random forms', () => {
           ])();
         };
         const condition = () => (random() < 0.4 ? undefined : nested(2));
-        const showWhen = condition();
-        const requiredWhen = condition();
+        const conditions = condition();
+        const required = condition();
         const rest = {
-          ...(showWhen !== undefined && { showWhen }),
-          ...(requiredWhen !== undefined && { requiredWhen }),
+          ...(conditions !== undefined && { conditions }),
+          ...(required !== undefined && { required }),
+          ...(random() < 0.4 && { reask: condition() ?? true }),
         };
         const id = `q${index}`;
         const options = { a: condition(), b: condition(), c: condition() };
+        const withDefault = (question: ComposedQuestion, value: AnswerValue) =>
+          random() < 0.4 ? { ...question, default: value } : question;
         questions.push(
           pick([
-            text(id, rest),
-            checkbox(id, rest),
-            choice(id, options, rest),
-            choice(id, options, { ...rest, ...several }),
+            withDefault(text(id, rest), pick(['a', 'b'])),
+            withDefault(checkbox(id, rest), pick([true, false])),
+            withDefault(choice(id, options, rest), pick(['a', 'b'])),
+            withDefault(choice(id, options, { ...rest, ...several }), pick([['a'], ['b', 'a']])),
           ]),
         );
       }
       const draft: Record<string, unknown> = {};
-      for (const { key, type } of questions)
+      for (const { key, type } of questions.filter(() => random() < 0.8))
         draft[key] =
           type === 'String[]'
             ? ['a', 'b', 'c'].filter(() => random() < 0.5)
             : pick<unknown>(type === 'Boolean' ? [true, false, null] : ['a', 'b', 'c', null]);
 
       const { answers, missing } = expected(questions, draft, context);
-      const form = buildForm({ form: formOf(questions.toReversed()), context });
+      const form = buildForm({ questions: questions.toReversed(), context });
       expect(JSON.stringify(form)).not.toContain('Organization');
 
       const page = displayForm({ form, draft });

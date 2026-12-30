@@ -1,52 +1,59 @@
 import { type CheckOptions, type Condition, check } from '@inixiative/json-rules';
+import { answersToRecord } from '../shared/answersToRecord';
 import { mapTests } from '../shared/mapTests';
-import type { BuiltForm, ComposedQuestion } from '../shared/types';
-import { composeForm } from './composeForm';
+import type { Answers, AnswerValue, BuiltForm, ComposedQuestion } from '../shared/types';
+import { isSettled } from './isSettled';
 import { keepQuestion } from './keepQuestion';
 import { listAnswersRead } from './listAnswersRead';
 import { orderQuestions } from './orderQuestions';
 import { pickComparedContext } from './pickComparedContext';
 import { refuseContextInList } from './refuseContextInList';
-import type { Form } from './types';
 
 export type BuildFormOptions = {
-  form: Form;
+  /** From `composeForm` or `composeFreeForm`. */
+  questions: readonly ComposedQuestion[];
   /** Who the form is for, by `map:Model`: `{ 'actor:User': user }`. */
   context: Readonly<Record<string, unknown>>;
   /** `now` defaults to the current time. */
   checkOptions?: CheckOptions;
 };
 
-/** Builds one person's form. Every test of the context alone is replaced by its result, and what
- *  those results rule out is left out, with whatever depends only on it. */
-export const buildForm = ({ form, context, checkOptions }: BuildFormOptions): BuiltForm => {
+/** Builds one person's form. Every test that waits for no answer is replaced by its result, and what
+ *  those results rule out is left out, with whatever depends only on it. A default that is not asked
+ *  again is an answer already. */
+export const buildForm = ({ questions, context, checkOptions }: BuildFormOptions): BuiltForm => {
   const misnamed = Object.keys(context).find((name) => !name.includes(':'));
   if (misnamed !== undefined)
     throw new Error(`name the context by map:Model (actor:User), not ${misnamed}`);
 
-  const asked = composeForm(form);
   const options = { now: new Date(), ...checkOptions };
   const kept = new Map<string, ComposedQuestion>();
+  const awaited = new Set<string>();
+  const settled: Answers = {};
+  let data = context;
   const apply = (condition: Condition) =>
     mapTests(condition, (test) => {
-      if (listAnswersRead(test, kept.keys()).length === 0)
-        return check(test, context, options) === true;
+      if (listAnswersRead(test, awaited).length === 0) return check(test, data, options) === true;
       refuseContextInList(test);
       return test;
     });
 
-  for (const each of orderQuestions(asked)) {
+  for (const each of orderQuestions(questions)) {
     const question = keepQuestion(each, apply);
-    if (question) kept.set(question.key, question);
+    if (!question) continue;
+    kept.set(question.key, question);
+    if (isSettled(question)) {
+      settled[question.key] = question.default as AnswerValue;
+      data = { ...context, ...answersToRecord(settled) };
+    } else awaited.add(question.key);
   }
-  const questions = asked.flatMap(({ key }): ComposedQuestion[] => {
+  const built = questions.flatMap(({ key }): ComposedQuestion[] => {
     const question = kept.get(key);
-    return question ? [{ ...question, requiredWhen: apply(question.requiredWhen) }] : [];
+    return question ? [{ ...question, required: apply(question.required) }] : [];
   });
   return {
-    id: form.id,
-    questions,
+    questions: built,
     evaluationOrder: [...kept.keys()],
-    context: pickComparedContext(questions, context),
+    context: pickComparedContext(built, context),
   };
 };

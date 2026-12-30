@@ -7,14 +7,14 @@ import type {
   OptionPick,
 } from '../shared/types';
 
-/** An option on display: its show condition has done its work. */
+/** An option on display: its conditions have done their work. */
 export type OfferedOption = OptionPick & Pick<ComposedOption, 'label' | 'description'>;
 
 export type IssueCode = 'required' | 'invalidType' | 'invalidRange';
 
 /** One question worked out from the draft, before what is required is known. */
 export type WorkedOutQuestion = {
-  /** `automatic`: one option is left, so the question is not drawn and the option is its answer. */
+  /** `automatic`: the question is not drawn, and the one option left or its default is the answer. */
   status: 'hidden' | 'automatic' | 'shown';
   value: AnswerValue | undefined;
   /** The options offered now, on a question that has options. */
@@ -23,13 +23,16 @@ export type WorkedOutQuestion = {
 };
 
 /** A question on display. */
-export type DisplayedQuestion = Omit<ComposedQuestion, 'showWhen' | 'requiredWhen' | 'options'> &
+export type DisplayedQuestion = Omit<
+  ComposedQuestion,
+  'conditions' | 'required' | 'default' | 'reask' | 'options'
+> &
   WorkedOutQuestion & { required: boolean };
 
 export type DisplayedForm = {
   /** Every question of the built form, in display order. Draw the ones that are `shown`. */
   questions: readonly DisplayedQuestion[];
-  /** What to send: shown and automatic answers only. */
+  /** What to send: shown and automatic answers only. `null` is a default that was cleared. */
   answers: Answers;
   issues: readonly { key: string; code: IssueCode }[];
   valid: boolean;

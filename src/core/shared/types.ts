@@ -1,4 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
+import type { Input } from './inputs';
+import type { ValueType } from './valueTypes';
 
 export type JsonValue =
   | string
@@ -8,29 +10,14 @@ export type JsonValue =
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue };
 
-/** What each type's answer is. A `Date` is `YYYY-MM-DD`, a `DateTime` is ISO with its offset, and a
- *  range is `[start, end]`, both ends included. */
-export type ValueByType = {
-  String: string;
-  Boolean: boolean;
-  Int: number;
-  Decimal: number;
-  Date: string;
-  DateTime: string;
-  Json: JsonValue;
-  'String[]': readonly string[];
-  'Int[]': readonly number[];
-  IntRange: readonly [number, number];
-  DecimalRange: readonly [number, number];
-  DateRange: readonly [string, string];
-  DateTimeRange: readonly [string, string];
-};
+type SingleValue = string | number | boolean;
 
-export type ValueType = keyof ValueByType;
-export type AnswerValue = ValueByType[ValueType];
+/** An answer. One of a `DateTime` is ISO text, and a range is `[start, end]`, both included. */
+export type AnswerValue = SingleValue | readonly SingleValue[];
 
-/** Answers by the key of their question, `configuration.rounds` included as it is written. */
-export type Answers = Record<string, AnswerValue>;
+/** Answers by the key of their question, `configuration.rounds` included as it is written. One that
+ *  was filled in and then cleared is `null`. */
+export type Answers = Record<string, AnswerValue | null>;
 
 export type OptionValue = string | number;
 
@@ -47,25 +34,28 @@ export type ComposedOption = OptionPick & {
   label: string;
   description?: string;
   /** When the option is offered; `true` for always. */
-  showWhen: Condition;
+  conditions: Condition;
 };
 
 export type ComposedQuestion = {
   key: string;
   type: ValueType;
-  input: string;
+  input: Input;
   label: string;
   description?: string;
   /** When the question applies; `true` for always. */
-  showWhen: Condition;
+  conditions: Condition;
   /** When an answer is required; `false` for never. */
-  requiredWhen: Condition;
+  required: Condition;
+  /** The answer the form fills in. The question is then not shown, unless `reask` says so. */
+  default?: AnswerValue;
+  /** When to ask even though there is an answer already; `false` for never. */
+  reask: Condition;
   options?: readonly ComposedOption[];
 };
 
 /** One person's form, as plain JSON for a browser. */
 export type BuiltForm = {
-  id: string;
   /** In display order. */
   questions: readonly ComposedQuestion[];
   /** The order the questions are worked out in, which can differ from the one they show in. */
