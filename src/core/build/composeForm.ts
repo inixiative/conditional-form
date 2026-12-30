@@ -10,6 +10,5 @@ import { sortByPosition } from './sortByPosition';
 export const composeForm = (form: object): ComposedQuestion[] => {
   const { formQuestions } = readRow('form', form);
   invariant(Array.isArray(formQuestions), 'the form questions must be a list');
-  const asked = formQuestions.map((row) => readRow('formQuestion', row));
-  return composeFreeForm(sortByPosition(asked).map(formQuestionToQuestion));
+  return composeFreeForm(sortByPosition(formQuestions.map(formQuestionToQuestion)));
 };
