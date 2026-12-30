@@ -37,6 +37,8 @@ export const choice = (
     ...rest,
   });
 
+export const several = { type: 'String[]', input: 'checkboxes' } as const;
+
 /** A form that asks each question once, as it is. */
 export const formOf = (questions: readonly ComposedQuestion[]) => ({
   id: 'form',

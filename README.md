@@ -144,3 +144,35 @@ const built = buildForm({ form, context: { 'actor:User': user, 'tenant:Organizat
 - **The browser gets only the context values that an answer is compared with.** A condition that would bring a whole record along is refused: name a field of it.
 - **Questions can be decided by later ones.** The order to work them out in comes with the form. Questions that decide each other are refused.
 - **A question this form doesn't ask is unanswered.** A condition can read it, so one question can be used in forms that ask different things.
+
+## Display it
+
+```ts
+const { questions, answers, issues, valid } = displayForm({ form: built, draft });
+```
+
+Call it on every change. **`draft`** is what was entered, by question key, and it is never changed. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`answers`** is what to send, and `answersToRecord(answers)` puts each where its key says: `{ configuration: { rounds: 5 } }`. `pickOf(option)` is what goes in the draft when an option is picked.
+
+| Case | Result |
+| --- | --- |
+| A question hides | Its answer stays in the draft and is not sent. It is back when the question is. |
+| One option left, pick one | Not drawn, and that option is sent (`status: 'automatic'`). |
+| No options left | Hidden, and nothing is sent. |
+| One option left, pick several | Shown: ticking it is still a yes or no. |
+| A pick that is no longer offered | Counts as unanswered, and returns if the option does. |
+| `Boolean` | Always true or false. When required, it must be true. |
+| A range with one end, or the wrong way round | Not sent, and reported as `invalidRange`. |
+| A condition that an answer breaks, such as text where it reads a date | Doesn't hold. |
+
+**On submit**, the server does the same two steps again. What the page sent is only a draft.
+
+```ts
+const { answers, valid } = displayForm({ form: buildForm({ form, context }), draft: submitted });
+```
+
+### Writing conditions
+
+- **To check a value against a range someone entered**, both ends included: `{ field: 'seats', operator: 'between', path: 'players' }`.
+- **Compare a `DateTime` with `dateOperator`**, never `operator`: the same moment can be written with different offsets.
+- **A relative date** such as `{ ago: { days: 3 } }` reads the current time, or `checkOptions.now`.
+- **An unanswered question is not equal to any value**, so `notEquals` is true for it. Two unanswered questions are equal to each other: add an `exists` test when you compare one with another.

@@ -27,6 +27,11 @@ export type ValueByType = {
 };
 
 export type ValueType = keyof ValueByType;
+export type AnswerValue = ValueByType[ValueType];
+
+/** Answers by the key of their question, `configuration.rounds` included as it is written. */
+export type Answers = Record<string, AnswerValue>;
+
 export type OptionValue = string | number;
 
 /** Picking an option answers with its `id`. One without an `id` answers with its `value`. */
