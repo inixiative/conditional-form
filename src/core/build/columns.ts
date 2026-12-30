@@ -3,6 +3,7 @@
 export const COLUMNS = {
   form: { formQuestions: true },
   formQuestion: {
+    id: false,
     question: true,
     position: false,
     conditions: false,
@@ -11,6 +12,7 @@ export const COLUMNS = {
     reask: false,
   },
   question: {
+    id: false,
     key: true,
     type: true,
     input: true,

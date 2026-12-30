@@ -15,6 +15,8 @@ export const formQuestionToQuestion = (
   return {
     ...(question as Pick<Question, 'key' | 'label' | 'description'>),
     ...(asked as Pick<Question, 'required' | 'default' | 'reask'>),
+    id: question.id as Question['id'],
+    formQuestionId: asked.id as Question['formQuestionId'],
     type: yoursToOurs(types, question.type),
     input: yoursToOurs(inputs, question.input),
     conditions: andCondition([

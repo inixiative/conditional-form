@@ -107,6 +107,13 @@ describe('composeForm', () => {
     expect(composeForm(form)).toEqual(expected);
   });
 
+  test('carries the ids of the question and of its row on the form', () => {
+    const form = { formQuestions: [{ id: 7, question: { ...team, id: 'q1' } }] };
+    expect(composeForm(form)).toMatchObject([{ id: 'q1', formQuestionId: 7 }]);
+    const [without] = composeForm({ formQuestions: [{ id: 7, question: team }] });
+    expect(without).not.toHaveProperty('id');
+  });
+
   test('reads options that are plain text', () => {
     const question = { ...team, options: ['Audit', 'Payroll'] };
     expect(composeForm({ formQuestions: [{ question }] })).toEqual(
