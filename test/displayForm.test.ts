@@ -332,6 +332,40 @@ describe('displayForm', () => {
       ).toBe('hidden');
     });
 
+    test('is the answer while the pick is not offered, and the pick comes back', () => {
+      const isInEu = answerIs('region', 'eu');
+      const asked = { default: 'post', reask: true };
+      const shipping = choice('ship', { post: undefined, rail: isInEu, air: undefined }, asked);
+      const isRail = text('platform', { conditions: answerIs('ship', 'rail') });
+      const questions = [text('region'), shipping, isRail];
+      const draft = { ship: 'rail', platform: '9' };
+      const inUs = display(questions, { ...draft, region: 'us' });
+      expect(questionIn(inUs, 'ship')).toMatchObject({ status: 'shown', value: 'post' });
+      expect(inUs.data).toEqual({ region: 'us', ship: 'post' });
+      expect(display(questions, { ...draft, region: 'eu' }).data).toEqual({
+        ...draft,
+        region: 'eu',
+      });
+      for (const ship of [null, ''])
+        expect(display(questions, { region: 'us', ship }).data).toEqual({
+          region: 'us',
+          ship: null,
+        });
+    });
+
+    test('is the answer once none of several picks is offered', () => {
+      const asked = { ...several, default: ['a'], reask: true };
+      const is = (key: string) => answerIs(key, true);
+      const toppings = choice('of', { a: undefined, b: is('hasB'), c: is('hasC') }, asked);
+      const questions = [checkbox('hasB'), checkbox('hasC'), toppings];
+      const answer = (hasB: boolean, hasC: boolean, of: string[] = ['b', 'c']) =>
+        questionIn(display(questions, { hasB, hasC, of }), 'of').value;
+      expect(answer(true, true)).toEqual(['b', 'c']);
+      expect(answer(true, false)).toEqual(['b']);
+      expect(answer(false, false)).toEqual(['a']);
+      expect(answer(false, false, [])).toEqual([]);
+    });
+
     test('that is not offered is not used', () => {
       const three = {
         ...size,
@@ -482,7 +516,11 @@ const expected = (
     const isOffered = [question.default].flat().every((id) => offered?.includes(id as string) ?? 1);
     const usesDefault = hasDefault && isOffered;
     const isEntered = has(draft, key) && !(usesDefault && !holds(question.reask));
-    const entered = isEntered ? get(draft, key) : usesDefault ? question.default : undefined;
+    const own = (isEntered ? get(draft, key) : undefined) as string | string[] | undefined;
+    const isGone =
+      offered && own && own.length > 0 && !offered.some((id) => id && own.includes(String(id)));
+    const usesOwn = isEntered && !(isGone && usesDefault);
+    const entered = usesOwn ? own : usesDefault ? question.default : undefined;
     let value: unknown = type === 'Boolean' ? entered === true : (entered ?? undefined);
     if (offered && type === 'String[]')
       value = offered.filter((id) => ((entered ?? []) as unknown[]).includes(id));

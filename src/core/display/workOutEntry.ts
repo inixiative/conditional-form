@@ -1,9 +1,7 @@
 import { isAnswer } from '../shared/isAnswer';
+import { isBlank } from '../shared/isBlank';
 import type { ComposedQuestion } from '../shared/types';
 import type { WorkedOutQuestion } from './types';
-
-const isBlank = (value: unknown): boolean =>
-  value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 
 /** A question without options, from what was entered. */
 export const workOutEntry = (question: ComposedQuestion, entered: unknown): WorkedOutQuestion => {

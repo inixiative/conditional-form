@@ -64,7 +64,8 @@ at submit. `displayQuestion` works out one question against the answers above it
 2. `workOutChoice` (with options) or `workOutEntry` (without) turns what was entered, or the default,
    into an answer. The only option left is the answer. None left hides the question.
 3. A question with a default is drawn only while `reask` holds, or when its default isn't offered now.
-   Until then the default is the answer, whatever the page sends.
+   Until then the default is the answer, whatever the page sends. It also stands in for a pick that isn't
+   offered now, until the pick is offered again. What the person cleared or mistyped stays that way.
 4. An answer joins `data`, which the questions below read and which is what to send.
 
 `draft` and `data` have one shape: each answer sits where its key says. So what a page sends, or what
