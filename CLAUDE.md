@@ -84,8 +84,10 @@ binding is not a fourth. It only fills in the value a test compares with.
 at submit. `displayQuestion` works out one question against the answers above it:
 
 1. Its `conditions` don't hold: it is hidden and has no answer. What was entered stays in the draft.
-2. `workOutChoice` (with options) or `workOutEntry` (without) turns what was entered, or the default,
-   into an answer. The only option left is the answer. None left hides the question.
+2. `resolveAnswer` finds the answer in the draft, or in the default. `resolveOptionAnswer` takes what was
+   picked of the options offered now. The only option left is the answer, and none left hides the
+   question. `resolveInputAnswer`, for a question without options, takes what was entered, if it is of
+   the right type.
 3. A question with a default is drawn only while `reask` holds, or when its default isn't offered now.
    Until then the default is the answer, whatever the page sends. It also stands in for a pick that isn't
    offered now, until the pick is offered again. What the person cleared or mistyped stays that way.

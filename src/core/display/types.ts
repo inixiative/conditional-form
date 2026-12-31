@@ -12,8 +12,8 @@ export type DisplayedOption = OptionPick & Pick<ComposedOption, 'label' | 'descr
 
 export type IssueCode = 'required' | 'invalidType' | 'invalidRange';
 
-/** What was entered for one question, before what is required or asked again is known. */
-export type WorkedOutQuestion = {
+/** The answer to one question, before what is required or asked again is known. */
+export type ResolvedAnswer = {
   /** `automatic`: the question is not drawn, and the one option left or its default is the answer. */
   status: 'hidden' | 'automatic' | 'shown';
   value: AnswerValue | undefined;
@@ -27,7 +27,7 @@ export type DisplayedQuestion = Omit<
   ComposedQuestion,
   'conditions' | 'required' | 'default' | 'reask' | 'options'
 > &
-  WorkedOutQuestion & { required: boolean };
+  ResolvedAnswer & { required: boolean };
 
 export type DisplayedForm = {
   /** Every question of the served form, in display order. Draw the ones that are `shown`. */
