@@ -108,18 +108,43 @@ The pick stays an ordinary answer, so conditions and counts read it as before. S
 ## Build one person's form
 
 ```ts
-const built = buildForm({ questions, context: { 'actor:User': user, 'tenant:Organization': organization } });
+const built = buildForm({
+  questions,
+  actor: { model: 'User', record: user },
+  context: { Account: account },
+  bindings: { regions: ['CA', 'NV'] },
+});
 ```
 
-**`context`** is what conditions can read beside the answers, named by `map:Model`:
+A condition can read three things:
+
+| Written as | Reads |
+| --- | --- |
+| `rounds` | An answer in the form |
+| `actor:User.role` | Who fills the form in |
+| `context:Account.region` | Where the form is shown, or anything else you pass, by model |
+
+`{ bind: 'regions' }` in place of a `value` takes it from `bindings`, as in `check()` of [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).
+
+What those decide is worked out on the server, and only questions are sent. So one question can ask for something else in each region:
 
 ```ts
-{ field: 'tenant:Organization.tier', operator: 'equals', value: 'pro' }
+{
+  any: [
+    { all: [{ field: 'context:Account.region', operator: 'equals', value: 'CA' },
+            { field: 'employees', operator: 'greaterThan', value: 50 }] },
+    { all: [{ field: 'context:Account.region', operator: 'equals', value: 'NY' },
+            { field: 'employees', operator: 'greaterThan', value: 100 }] },
+  ],
+}
+// in California the browser gets: { field: 'employees', operator: 'greaterThan', value: 50 }
 ```
 
-- **Tests of the context are replaced by their results**, and what they rule out is left out of the form.
-- **The browser gets only the context values that an answer is compared with.** A condition that would bring a whole record along is refused: name a field of it. So is a test inside a list (`arrayOperator`, `aggregate`) that reads the context by itself: put it outside the list.
-- **A default that isn't asked again is an answer already**, so what it rules out is left out too. The default itself does reach the browser.
+- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does the text of a removed write-in.
+- **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it.
+- **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
+- **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
+- **A default that isn't asked again, or the only option left, is an answer already**, so what it rules out is left out too. The answer itself does reach the browser.
 - **Questions can be decided by later ones.** The order to work them out in comes with the form. Questions that decide each other are refused.
 - **A question this form doesn't ask is unanswered.** A condition can read it, so one question can be used in forms that ask different things.
 
