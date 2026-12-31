@@ -14,11 +14,9 @@ export type {
   DisplayedQuestion,
   IssueCode,
 } from './core/display/types';
-export { answersToRecord } from './core/shared/answersToRecord';
 export { INPUTS, type Input } from './core/shared/inputs';
 export { pickOf } from './core/shared/pickOf';
 export type {
-  Answers,
   AnswerValue,
   BuiltForm,
   ComposedOption,

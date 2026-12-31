@@ -1,14 +1,15 @@
+import { readOwnPath } from '@inixiative/json-rules';
 import { set } from 'es-toolkit/compat';
 import { isUnanswered } from '../shared/isUnanswered';
-import type { Answers, BuiltForm } from '../shared/types';
+import type { BuiltForm } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
 import { holdsFor } from './holdsFor';
 import type { DisplayedForm, Holds } from './types';
 
 export type DisplayFormOptions = {
   form: BuiltForm;
-  /** What was entered, by question key, hidden questions included. Untrusted: on submit it is
-   *  whatever the page sent. */
+  /** What was entered, hidden questions included, each where its key says, as in `data`. Untrusted:
+   *  on submit it is whatever the page sent. */
   draft: Readonly<Record<string, unknown>> | null | undefined;
   /** Defaults to the current time. */
   now?: Date;
@@ -21,23 +22,19 @@ export const displayForm = ({
   draft,
   now = new Date(),
 }: DisplayFormOptions): DisplayedForm => {
-  const answers: Answers = {};
-  const record: Record<string, unknown> = {};
-  const holds: Holds = (condition) => holdsFor(condition, record, { now });
+  const data: DisplayedForm['data'] = {};
+  const holds: Holds = (condition) => holdsFor(condition, data, { now });
 
   const questions = form.questions.map((question) => {
     const { key } = question;
-    const displayed = displayQuestion(question, draft?.[key], holds);
+    const displayed = displayQuestion(question, readOwnPath(draft, key), holds);
     const { status, value } = displayed;
-    if (!isUnanswered(value)) {
-      answers[key] = value;
-      set(record, key.split('.'), value);
-    } else if (status === 'shown' && !isUnanswered(question.default)) {
-      // Left out, the server would fill the default in again.
-      answers[key] = null;
-    }
+    // Left out, the server would fill a default in again.
+    const isCleared = status === 'shown' && !isUnanswered(question.default);
+    if (!isUnanswered(value)) set(data, key.split('.'), value);
+    else if (isCleared) set(data, key.split('.'), null);
     return displayed;
   });
   const issues = questions.flatMap(({ key, issue }) => (issue ? [{ key, code: issue }] : []));
-  return { questions, answers, issues, valid: issues.length === 0 };
+  return { questions, data, issues, valid: issues.length === 0 };
 };

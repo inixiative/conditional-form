@@ -49,12 +49,16 @@ at submit. `displayQuestion` works out one question against the answers above it
    into an answer. The only option left is the answer. None left hides the question.
 3. A question with a default is drawn only while `reask` holds, or when its default isn't offered now.
    Until then the default is the answer, whatever the page sends.
-4. An answer joins the record that the questions below read.
+4. An answer joins `data`, which the questions below read and which is what to send.
+
+`draft` and `data` have one shape: each answer sits where its key says. So what a page sends, or what
+was saved, is a draft as it is.
 
 ## Rules
 
 - **Use json-rules.** Never walk a condition by hand or work a test out here: `listFields`,
-  `bindRule`, `mapCondition`, `preResolve` and `check` do it. What is missing goes into json-rules.
+  `bindRule`, `preResolve` and `check` do it. What is missing goes into json-rules.
+  To look at or change each test of a condition, use `mapTests`.
 - **`true` and `false` are conditions.** `conditions`, `required` and `reask` each take either, or a
   rule. Never add a flag beside one, and never treat a rule that came out `false` as anything but
   `false`: building turns rules into booleans wherever it can.

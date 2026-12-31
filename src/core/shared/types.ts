@@ -15,10 +15,6 @@ type SingleValue = string | number | boolean;
 /** An answer. One of a `DateTime` is ISO text, and a range is `[start, end]`, both included. */
 export type AnswerValue = SingleValue | readonly SingleValue[];
 
-/** Answers by the key of their question, `configuration.rounds` included as it is written. One that
- *  was filled in and then cleared is `null`. */
-export type Answers = Record<string, AnswerValue | null>;
-
 /** The id of one of your rows. */
 export type Id = string | number;
 

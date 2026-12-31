@@ -1,9 +1,9 @@
 import type { Condition } from '@inixiative/json-rules';
 import type {
-  Answers,
   AnswerValue,
   ComposedOption,
   ComposedQuestion,
+  JsonValue,
   OptionPick,
 } from '../shared/types';
 
@@ -32,8 +32,9 @@ export type DisplayedQuestion = Omit<
 export type DisplayedForm = {
   /** Every question of the built form, in display order. Draw the ones that are `shown`. */
   questions: readonly DisplayedQuestion[];
-  /** What to send: shown and automatic answers only. `null` is a default that was cleared. */
-  answers: Answers;
+  /** What to send: shown and automatic answers only, each where its key says. `null` is a default
+   *  that was cleared. */
+  data: Record<string, JsonValue>;
   issues: readonly { key: string; code: IssueCode }[];
   valid: boolean;
 };

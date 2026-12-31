@@ -165,10 +165,12 @@ It needs no bindings, and `buildForm` runs it too. It refuses:
 ## Display it
 
 ```ts
-const { questions, answers, issues, valid } = displayForm({ form: built, draft });
+const { questions, data, issues, valid } = displayForm({ form: built, draft });
 ```
 
-Call it on every change. **`draft`** is what was entered, by question key. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`answers`** is what to send, and `answersToRecord(answers)` puts each where its key says: `{ configuration: { rounds: 5 } }`. `pickOf(option)` is what goes in the draft when an option is picked.
+Call it on every change. **`draft`** is what was entered, hidden questions included. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`data`** is what to send. `pickOf(option)` is what goes in the draft when an option is picked.
+
+**`draft` and `data` have one shape**: each answer sits where its key says, so `configuration.rounds` is `{ configuration: { rounds: 5 } }`. What you saved can be the next draft as it is.
 
 | Case | Result |
 | --- | --- |
@@ -187,7 +189,7 @@ Call it on every change. **`draft`** is what was entered, by question key. Draw 
 **On submit**, the server does the same two steps again. What the page sent is only a draft.
 
 ```ts
-const { answers, valid } = displayForm({ form: buildForm({ form, actor, context }), draft: submitted });
+const { data, valid } = displayForm({ form: buildForm({ form, actor, context }), draft: submitted });
 ```
 
 ### Writing conditions
