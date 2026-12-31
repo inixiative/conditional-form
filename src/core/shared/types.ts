@@ -59,4 +59,4 @@ export type ComposedQuestion = {
 };
 
 /** One person's form, as plain JSON for a browser. */
-export type BuiltForm = { questions: readonly ComposedQuestion[] };
+export type ServedForm = { questions: readonly ComposedQuestion[] };

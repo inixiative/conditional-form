@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { type Condition, check } from '@inixiative/json-rules';
 import {
-  type BuildFormOptions,
-  buildForm,
   type ComposedQuestion,
   composeForm,
   composeFreeForm,
   displayForm,
+  type ServeFormOptions,
+  serveForm,
   validateForm,
 } from '../src';
 import { answered, answerIs, choice, several, text } from './fixtures';
@@ -29,14 +29,14 @@ const each = (arrayOperator: string, condition: Condition, rest = {}) =>
   answered('context:Template', { arrayOperator, condition, ...rest });
 const eachIsPro = each('all', answerIs('isPro', true));
 
-const build = (questions: ComposedQuestion[], given: Partial<BuildFormOptions> = {}) =>
-  buildForm({ questions, actor, context: { Template: templates }, ...given } as BuildFormOptions);
-const built = (conditions: Condition, picker = template) =>
-  build([picker, text('why', { conditions })]).questions[1]?.conditions;
+const serve = (questions: ComposedQuestion[], given: Partial<ServeFormOptions> = {}) =>
+  serveForm({ questions, actor, context: { Template: templates }, ...given } as ServeFormOptions);
+const served = (conditions: Condition, picker = template) =>
+  serve([picker, text('why', { conditions })]).questions[1]?.conditions;
 
 describe('a rule about the row that was picked', () => {
   test('reaches the browser as one about the pick, and no row does', () => {
-    const form = build([template, text('why', { conditions: isPro })]);
+    const form = serve([template, text('why', { conditions: isPro })]);
     expect(form.questions[1]?.conditions).toEqual(
       answered('templateId', { operator: 'in', value: ['t1', 't3'] }),
     );
@@ -44,12 +44,12 @@ describe('a rule about the row that was picked', () => {
   });
 
   test('can compare the row with the actor', () => {
-    expect(built(isOnMyTeam)).toEqual(answered('templateId', { operator: 'in', value: ['t1'] }));
+    expect(served(isOnMyTeam)).toEqual(answered('templateId', { operator: 'in', value: ['t1'] }));
   });
 
   test('can go in every condition', () => {
     const size = choice('size', { s: undefined, m: isPro }, { required: isPro, reask: isPro });
-    const [, question] = build([template, size]).questions;
+    const [, question] = serve([template, size]).questions;
     const isT1orT3 = answered('templateId', { operator: 'in', value: ['t1', 't3'] });
     expect(question).toMatchObject({ required: isT1orT3, reask: isT1orT3 });
     expect(question?.options?.map(({ conditions }) => conditions)).toEqual([true, isT1orT3]);
@@ -58,14 +58,14 @@ describe('a rule about the row that was picked', () => {
   test('can stand beside a test of another answer', () => {
     const conditions = { all: [isPro, answerIs('size', 'm')] };
     const questions = [template, text('size'), text('why', { conditions })];
-    expect(build(questions).questions[2]?.conditions).toEqual({
+    expect(serve(questions).questions[2]?.conditions).toEqual({
       all: [answered('templateId', { operator: 'in', value: ['t1', 't3'] }), answerIs('size', 'm')],
     });
   });
 
   test('is settled when every row answers it the same', () => {
-    expect(built(picked('seats', { operator: 'greaterThan', value: 100 }))).toBeUndefined();
-    expect(built(picked('seats', { operator: 'notEquals', value: 100 }))).toBe(true);
+    expect(served(picked('seats', { operator: 'greaterThan', value: 100 }))).toBeUndefined();
+    expect(served(picked('seats', { operator: 'notEquals', value: 100 }))).toBe(true);
   });
 
   test('counts an option without a row, such as a write-in, as one with nothing in it', () => {
@@ -83,7 +83,7 @@ describe('a rule about the row that was picked', () => {
       },
       { key: 'why', type: 'String', input: 'text', label: 'Why', conditions: isPro },
     ]) as [ComposedQuestion, ComposedQuestion, ComposedQuestion];
-    const form = build([source, writeIn, why]);
+    const form = serve([source, writeIn, why]);
     const shownFor = (templateId: string) =>
       displayForm({ form, draft: { templateId } })
         .questions.filter(({ status }) => status === 'shown')
@@ -99,7 +99,7 @@ describe('a rule about the row that was picked', () => {
       options: [1, 2].map((id) => ({ id, label: `${id}`, conditions: true })),
     });
     const context = { Template: [{ id: 1, isPro: true }, { id: 2 }] };
-    const form = build([picker, text('why', { conditions: isPro })], { context });
+    const form = serve([picker, text('why', { conditions: isPro })], { context });
     expect(form.questions[1]?.conditions).toEqual(
       answered('templateId', { operator: 'in', value: [1] }),
     );
@@ -107,8 +107,8 @@ describe('a rule about the row that was picked', () => {
 
   test('takes one record as the only row, and reads as empty without any', () => {
     const questions = [template, text('why', { conditions: isPro })];
-    const keysWith = (context: BuildFormOptions['context']) =>
-      build(questions, { context }).questions.map(({ key }) => key);
+    const keysWith = (context: ServeFormOptions['context']) =>
+      serve(questions, { context }).questions.map(({ key }) => key);
     expect(keysWith({ Template: { id: 't1', isPro: true } })).toEqual(['templateId', 'why']);
     expect(keysWith({})).toEqual(['templateId']);
   });
@@ -116,7 +116,7 @@ describe('a rule about the row that was picked', () => {
   test('reads two models apart', () => {
     const backup = { ...template, key: 'backupId', model: 'Backup' };
     const conditions = answerIs('context:Backup.isPro', true);
-    const form = build([template, backup, text('why', { conditions })], {
+    const form = serve([template, backup, text('why', { conditions })], {
       context: { Template: templates, Backup: [{ id: 't2', isPro: true }] },
     });
     expect(form.questions[2]?.conditions).toEqual(
@@ -133,7 +133,7 @@ describe('a rule about the row that was picked', () => {
   });
 
   test('can read a list of rows that no question picks from', () => {
-    const form = build([text('why', { conditions: each('any', answerIs('isPro', true)) })]);
+    const form = serve([text('why', { conditions: each('any', answerIs('isPro', true)) })]);
     expect(form.questions[0]?.conditions).toBe(true);
   });
 });
@@ -219,7 +219,7 @@ describe('a rule about several picked rows', () => {
       model,
     };
     const isNotPro = answered('isPro', { operator: 'notEquals', value: true });
-    const form = build([picker, text('why', { conditions: each('any', isNotPro) })]);
+    const form = serve([picker, text('why', { conditions: each('any', isNotPro) })]);
     const statusFor = (templateIds: string[]) =>
       displayForm({ form, draft: { templateIds } }).questions[1]?.status;
     expect(statusFor(['t1'])).toBe('hidden');
@@ -227,7 +227,7 @@ describe('a rule about several picked rows', () => {
   });
 
   test('keeps its arrayOperator, and asks of each pick whether it is one that passes', () => {
-    expect(built(eachIsPro, templateIds)).toEqual(
+    expect(served(eachIsPro, templateIds)).toEqual(
       answered('templateIds', {
         arrayOperator: 'all',
         condition: { field: '$', operator: 'in', value: ['t1', 't3'] },
@@ -250,7 +250,7 @@ describe('every rule about picked rows', () => {
   const rowsOf = (ids: readonly string[]) =>
     ids.map((id) => templates.find((row) => row.id === id) as (typeof templates)[number]);
   const isShown = (questions: ComposedQuestion[], draft: Record<string, unknown>) =>
-    displayForm({ form: build(questions), draft }).questions.some(
+    displayForm({ form: serve(questions), draft }).questions.some(
       ({ key, status }) => key === 'why' && status === 'shown',
     );
   /** The rule as it was written, checked on the rows themselves. */

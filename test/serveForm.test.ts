@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition } from '@inixiative/json-rules';
-import { type BuildFormOptions, buildForm, type ComposedQuestion, type Question } from '../src';
+import { type ComposedQuestion, type Question, type ServeFormOptions, serveForm } from '../src';
 import { answered, answerIs, checkbox, choice, organizationIs, text } from './fixtures';
 
 const isTier = (value: string) => organizationIs('tier', value);
-const build = (questions: Question[], organization: Record<string, unknown>) =>
-  buildForm({ questions, context: { Organization: organization } });
+const serve = (questions: Question[], organization: Record<string, unknown>) =>
+  serveForm({ questions, context: { Organization: organization } });
 const keysOf = (questions: Question[], organization: Record<string, unknown> = {}) =>
-  build(questions, organization).questions.map(({ key }) => key);
+  serve(questions, organization).questions.map(({ key }) => key);
 
 const seats = text('seats', { type: 'Int', input: 'number' });
 const overCapacity = answered('seats', {
@@ -15,7 +15,7 @@ const overCapacity = answered('seats', {
   path: 'context:Organization.capacity',
 });
 
-describe('buildForm', () => {
+describe('serveForm', () => {
   const wholesale = answerIs('wholesale', true);
   const questions = [
     checkbox('wholesale'),
@@ -26,7 +26,7 @@ describe('buildForm', () => {
   ];
 
   test('keeps what one organization can have, and not a trace of why', () => {
-    const form = build(questions, { tier: 'pro' });
+    const form = serve(questions, { tier: 'pro' });
     expect(form.questions).toEqual([
       checkbox('wholesale'),
       text('discount', { conditions: wholesale }),
@@ -44,7 +44,7 @@ describe('buildForm', () => {
       text('general', { conditions: answered('band', { operator: 'notExists' }) }),
       choice('plan', { a: isTier('internal'), b: answerIs('band', 'L7') }),
     ];
-    expect(build(chain, { tier: 'free' })).toEqual({ questions: [text('general')] });
+    expect(serve(chain, { tier: 'free' })).toEqual({ questions: [text('general')] });
   });
 
   test('counts a question this form does not ask as unanswered', () => {
@@ -66,7 +66,7 @@ describe('buildForm', () => {
     const start = answered('days.0', { dateOperator: 'after', value: '2026-01-01' });
     const days = text('days', { type: 'DateTime[]', input: 'range' });
     const questions = [days, text('why', { conditions: start })];
-    expect(build(questions, {}).questions).toEqual(questions);
+    expect(serve(questions, {}).questions).toEqual(questions);
   });
 
   test('refuses a form that validateForm refuses', () => {
@@ -85,7 +85,7 @@ describe('buildForm', () => {
       { position: 1, question, conditions: isTier('pro') },
     ];
     const inTier = (tier: string) =>
-      buildForm({ form: { formQuestions }, context: { Organization: { tier } } }).questions;
+      serveForm({ form: { formQuestions }, context: { Organization: { tier } } }).questions;
     expect(inTier('pro')).toEqual([text('a'), text('b', { conditions: answerIs('a', 'x') })]);
     expect(inTier('free')).toEqual([]);
   });
@@ -96,7 +96,7 @@ describe('buildForm', () => {
       value: { ago: { days: 3 } },
     });
     const at = (now?: string) =>
-      buildForm({
+      serveForm({
         questions: [text('a', { conditions })],
         context: { Organization: { since: '2020-01-01' } },
         ...(now && { now: new Date(now) }),
@@ -110,7 +110,7 @@ describe('buildForm', () => {
       text('c', { conditions: isTier('internal') }),
       text('b', { required: answered('c', { operator: 'notExists' }) }),
     ];
-    const form = build(required, { tier: 'free' });
+    const form = serve(required, { tier: 'free' });
     expect(form.questions.map(({ required }) => required)).toEqual([true, true]);
   });
 
@@ -118,7 +118,7 @@ describe('buildForm', () => {
     const list = { type: 'String[]', input: 'multiSelect', default: ['m', 's'] } as const;
     const sizes = choice('sizes', { s: undefined, m: undefined }, list);
     const first = text('first', { conditions: answerIs('sizes.0', 's') });
-    expect(build([sizes, first], {}).questions[1]).toEqual(text('first'));
+    expect(serve([sizes, first], {}).questions[1]).toEqual(text('first'));
   });
 
   test('rules out what a default does when the context says not to ask again', () => {
@@ -135,7 +135,7 @@ describe('buildForm', () => {
       text('a', { conditions: isTier('internal') }),
       text('b', { default: 'x', reask: answerIs('a', 'x') }),
     ];
-    expect(build(questions, { tier: 'pro' }).questions).toEqual([text('b', { default: 'x' })]);
+    expect(serve(questions, { tier: 'pro' }).questions).toEqual([text('b', { default: 'x' })]);
   });
 
   test('keeps a test of two answers while one is still to come, whatever is known of the other', () => {
@@ -152,7 +152,7 @@ describe('buildForm', () => {
     const tags = text('tags', { type: 'String[]', default: ['x'] });
     for (const question of Object.values(from)) {
       const why = text('why', { conditions, required: shared });
-      expect(build([question, tags, text('to'), why], {}).questions).toContainEqual(why);
+      expect(serve([question, tags, text('to'), why], {}).questions).toContainEqual(why);
       const known = [question, tags, text('to', { default: 'x' }), why];
       expect(keysOf(known).includes('why')).toBe(question === from['left out']);
     }
@@ -202,7 +202,7 @@ describe('a default', () => {
   });
   const why = text('why', { conditions: answerIs('department', 'people') });
   const teams = (rest: Partial<ComposedQuestion>, organization = {}) =>
-    build([{ ...department, ...rest }, team, why], organization).questions.filter(
+    serve([{ ...department, ...rest }, team, why], organization).questions.filter(
       ({ key }) => key !== 'department',
     );
 
@@ -213,8 +213,8 @@ describe('a default', () => {
   test('is not while the question may be asked again, or may not apply', () => {
     const sometimes = { default: 'sales', reask: answerIs('other', 'x') };
     const other = text('other');
-    expect(build([department, team], {}).questions).toEqual([department, team]);
-    expect(build([other, { ...department, ...sometimes }, team], {}).questions).toContainEqual(
+    expect(serve([department, team], {}).questions).toEqual([department, team]);
+    expect(serve([other, { ...department, ...sometimes }, team], {}).questions).toContainEqual(
       team,
     );
     expect(teams({ default: 'sales', reask: true })).toEqual([team, why]);
@@ -233,8 +233,8 @@ describe('the actor and the context', () => {
   const isAdmin = answerIs('actor:User.role', 'admin');
   const keysFor = (
     questions: ComposedQuestion[],
-    given: Pick<BuildFormOptions, 'actor' | 'context'>,
-  ) => buildForm({ questions, ...given }).questions.map(({ key }) => key);
+    given: Pick<ServeFormOptions, 'actor' | 'context'>,
+  ) => serveForm({ questions, ...given }).questions.map(({ key }) => key);
   const actor = (role: string) => ({ model: 'User', record: { id: 'u1', role } });
 
   test('are read by map and model', () => {
@@ -259,7 +259,7 @@ describe('the actor and the context', () => {
       any: [{ all: [region('CA'), over(50)] }, { all: [region('NY'), over(100)] }],
     };
     const inRegion = (value: string) =>
-      buildForm({
+      serveForm({
         questions: [employees, text('plan', { conditions })],
         context: { Account: { region: value } },
       }).questions;
@@ -271,7 +271,7 @@ describe('the actor and the context', () => {
   test('are worked out when a field of theirs is missing', () => {
     const record = Object.freeze({ id: 'u1', team: Object.freeze({}) });
     const isLead = answerIs('actor:User.team.role', 'lead');
-    const form = buildForm({
+    const form = serveForm({
       questions: [text('a', { conditions: isLead }), text('b', { required: isLead })],
       actor: { model: 'User', record },
     });
@@ -291,7 +291,7 @@ describe('a bind', () => {
   const questions = [text('state'), text('why', { conditions })];
 
   test('gets its value before the form is sent', () => {
-    const form = buildForm({ questions, bindings: { states: ['CA', 'NV'] } });
+    const form = serveForm({ questions, bindings: { states: ['CA', 'NV'] } });
     expect(form.questions[1]?.conditions).toEqual(
       answered('state', { operator: 'in', value: ['CA', 'NV'] }),
     );
@@ -301,7 +301,7 @@ describe('a bind', () => {
     const inStates = answered('state', { operator: 'in', value: ['CA'] });
     const everywhere = (each: Condition) =>
       choice('b', { x: each, y: undefined }, { required: each, default: 'x', reask: each });
-    const form = buildForm({
+    const form = serveForm({
       questions: [text('state'), everywhere(conditions)],
       bindings: { states: ['CA'] },
     });
@@ -309,19 +309,19 @@ describe('a bind', () => {
   });
 
   test('is refused when nobody supplied it, in a part this person cannot have too', () => {
-    expect(() => buildForm({ questions })).toThrow('Missing binding for "states"');
+    expect(() => serveForm({ questions })).toThrow('Missing binding for "states"');
     const hidden = choice('b', { x: conditions }, { conditions: false });
-    expect(() => buildForm({ questions: [text('state'), hidden] })).toThrow(
+    expect(() => serveForm({ questions: [text('state'), hidden] })).toThrow(
       'Missing binding for "states"',
     );
     const since = answered('state', { dateOperator: 'after', bind: 'since' });
     const inside = { since: { ago: { days: { bind: 'days' } } } } as never;
     expect(() =>
-      buildForm({ questions: [text('state'), text('b', { required: since })], bindings: inside }),
+      serveForm({ questions: [text('state'), text('b', { required: since })], bindings: inside }),
     ).toThrow('Missing binding for "days"');
     const optional = answered('state', { operator: 'equals', bind: 'home', bindOptional: true });
     expect(
-      buildForm({ questions: [text('state'), text('b', { required: optional })] }).questions,
+      serveForm({ questions: [text('state'), text('b', { required: optional })] }).questions,
     ).toHaveLength(2);
   });
 });
@@ -351,7 +351,7 @@ describe('an option this person cannot have', () => {
       'urgent',
       'notLegal',
     ]);
-    const form = build(questions, { tier: 'pro' });
+    const form = serve(questions, { tier: 'pro' });
     expect(form.questions.map(({ key }) => key)).toEqual(['department', 'notLegal']);
     expect(JSON.stringify(form)).not.toContain('"legal"');
   });
@@ -359,7 +359,7 @@ describe('an option this person cannot have', () => {
   test('takes its part of a condition along', () => {
     const isSales = answerIs('department', 'sales');
     const conditions = { any: [isLegal, isSales] };
-    const [, why] = build([department, text('why', { conditions })], { tier: 'pro' }).questions;
+    const [, why] = serve([department, text('why', { conditions })], { tier: 'pro' }).questions;
     expect(why?.conditions).toEqual(isSales);
   });
 
@@ -390,7 +390,7 @@ describe('an option this person cannot have', () => {
       text('fit', { conditions: answerIs('size', 'xl') }),
       text('small', { conditions: answerIs('size', 's') }),
     ];
-    expect(build(questions, { tier: 'pro' }).questions).toEqual([
+    expect(serve(questions, { tier: 'pro' }).questions).toEqual([
       choice('size', { s: undefined }),
       text('small'),
     ]);
@@ -408,7 +408,7 @@ describe('an option this person cannot have', () => {
       operator: 'in',
       path: 'context:Organization.open',
     });
-    const [, why] = build([department, text('why', { conditions })], { open: ['sales'] }).questions;
+    const [, why] = serve([department, text('why', { conditions })], { open: ['sales'] }).questions;
     expect(why?.conditions).toEqual(answered('department', { operator: 'in', value: ['sales'] }));
   });
 
@@ -420,7 +420,7 @@ describe('an option this person cannot have', () => {
       conditions: answered('sizes', { operator: 'contains', value: 's' }),
     });
     const questions = [text('other'), size, small, several, many];
-    expect(build(questions, {}).questions).toEqual(questions);
+    expect(serve(questions, {}).questions).toEqual(questions);
   });
 
   test('says nothing of a condition that waits for another question too', () => {
@@ -436,7 +436,7 @@ describe('an option this person cannot have', () => {
       arrayOperator: 'any',
       condition: size,
     });
-    const { questions } = buildForm({
+    const { questions } = serveForm({
       questions: [choice('size', { s: undefined, m: undefined }), text('why', { conditions })],
       context: { Organization: { orders: [{ size: 'xl' }] } },
     });
@@ -464,7 +464,7 @@ describe('what reaches the browser', () => {
   const owner = { name: 'x', salary: 9 };
   test('is only the context value an answer is compared with', () => {
     const questions = [seats, text('why', { conditions: overCapacity })];
-    const form = build(questions, { capacity: 24, tier: 'pro' });
+    const form = serve(questions, { capacity: 24, tier: 'pro' });
     expect(form).toEqual({
       questions: [
         seats,
@@ -475,14 +475,14 @@ describe('what reaches the browser', () => {
 
   test('is nothing once the question that read it is left out', () => {
     const conditions = { all: [isTier('pro'), overCapacity] };
-    const form = build([seats, text('why', { conditions })], { capacity: 24, tier: 'free' });
+    const form = serve([seats, text('why', { conditions })], { capacity: 24, tier: 'free' });
     expect(form).toEqual({ questions: [seats] });
   });
 
   test('is the same value the server has', () => {
     const at = new Date('2026-01-01T10:00:00Z');
     const conditions = answered('when', { dateOperator: 'after', path: 'context:Organization.at' });
-    const form = build([text('when', { type: 'DateTime' }), text('why', { conditions })], { at });
+    const form = serve([text('when', { type: 'DateTime' }), text('why', { conditions })], { at });
     expect(form).toEqual(JSON.parse(JSON.stringify(form)));
   });
 
@@ -493,7 +493,7 @@ describe('what reaches the browser', () => {
   const tags = text('tags', { type: 'String[]' });
 
   test('is a list, when each pick is compared with it', () => {
-    const form = build([tags, text('why', { conditions: picksRestricted })], { restricted: ['x'] });
+    const form = serve([tags, text('why', { conditions: picksRestricted })], { restricted: ['x'] });
     expect(form.questions[1]?.conditions).toEqual(
       answered('tags', {
         arrayOperator: 'any',
@@ -512,7 +512,7 @@ describe('what reaches the browser', () => {
   test('is not what a list test reads by itself', () => {
     const condition = { all: [isX, isPaidWell] };
     const required = answered('tags', { arrayOperator: 'any', filter: isPaidWell, condition });
-    const [, why] = build([tags, text('why', { required })], { owner }).questions;
+    const [, why] = serve([tags, text('why', { required })], { owner }).questions;
     expect(why?.required).toEqual(
       answered('tags', { arrayOperator: 'any', filter: true, condition: isX }),
     );
@@ -546,6 +546,6 @@ describe('what reaches the browser', () => {
   for (const [name, [required, message]] of Object.entries(refused))
     test(`is never ${name}`, () => {
       const questions = [text('why'), tags, text('b', { required })];
-      expect(() => build(questions, { owner, owners: [owner] })).toThrow(message);
+      expect(() => serve(questions, { owner, owners: [owner] })).toThrow(message);
     });
 });

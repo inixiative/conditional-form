@@ -1,5 +1,5 @@
 import { isNil, omitBy } from 'es-toolkit';
-import type { ComposedQuestion } from '../../shared/types';
+import type { ComposedQuestion } from '../shared/types';
 import { composeOption } from './composeOption';
 import type { Question } from './types';
 

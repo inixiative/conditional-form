@@ -1,11 +1,11 @@
 import { type Condition, endpointKey, listFields } from '@inixiative/json-rules';
 import { invariant } from 'es-toolkit';
-import { mapTests } from '../../shared/mapTests';
-import type { ComposedQuestion } from '../../shared/types';
-import { findPicker } from '../findPicker';
-import { isWithin } from '../isWithin';
-import { listConditions } from '../listConditions';
-import { readsPicked } from '../readsPicked';
+import { findPicker } from '../shared/findPicker';
+import { isWithin } from '../shared/isWithin';
+import { listConditions } from '../shared/listConditions';
+import { mapTests } from '../shared/mapTests';
+import { readsPicked } from '../shared/readsPicked';
+import type { ComposedQuestion } from '../shared/types';
 
 /** A test of a picked row is worked out for each option before the form is sent, so it can wait for
  *  no other answer. */

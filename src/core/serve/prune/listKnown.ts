@@ -1,9 +1,9 @@
 import { listFields } from '@inixiative/json-rules';
 import { toMerged, uniq, zipObject } from 'es-toolkit';
+import { isWithin } from '../../shared/isWithin';
+import { listConditions } from '../../shared/listConditions';
 import type { ComposedQuestion } from '../../shared/types';
-import { answersToRecord } from '../answersToRecord';
-import { isWithin } from '../isWithin';
-import { listConditions } from '../listConditions';
+import { answersToRecord } from './answersToRecord';
 
 /** What is known before anyone answers: what was given, and null for whatever else the
  *  conditions read that no question asks for. */

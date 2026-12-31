@@ -1,5 +1,5 @@
 import { invariant } from 'es-toolkit';
-import type { ComposedQuestion } from '../../shared/types';
+import type { ComposedQuestion } from '../shared/types';
 import { composeFreeForm } from './composeFreeForm';
 import { formQuestionToQuestion } from './formQuestionToQuestion';
 import { readRow } from './readRow';

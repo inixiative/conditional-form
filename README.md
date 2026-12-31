@@ -105,10 +105,10 @@ Put `writeIn: true` on an option, such as "Other". Picking it asks for text, in 
 
 The pick stays an ordinary answer, so conditions and counts read it as before. Several options can be write-ins when one is picked, and only one when several are.
 
-## Build one person's form
+## Serve one person's form
 
 ```ts
-const built = buildForm({
+const served = serveForm({
   form, // as you store it, or `questions` for a free form
   actor: { model: 'User', record: user },
   context: { Account: account },
@@ -161,7 +161,7 @@ const templateId = {
   options: templates.map(({ id, name }) => ({ id, label: name })),
 };
 
-buildForm({ questions: [templateId, ...], actor, context: { Template: templates } });
+serveForm({ questions: [templateId, ...], actor, context: { Template: templates } });
 ```
 
 The questions below can then read the row:
@@ -190,7 +190,7 @@ With several picks, say how many of them, with an `arrayOperator`:
 validateForm(composeForm(form));
 ```
 
-It needs no bindings, and `buildForm` runs it too. It refuses:
+It needs no bindings, and `serveForm` runs it too. It refuses:
 
 - **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
 - **Two questions with one key**, or a key inside another's.
@@ -201,7 +201,7 @@ It needs no bindings, and `buildForm` runs it too. It refuses:
 ## Display it
 
 ```ts
-const { questions, data, issues, valid } = displayForm({ form: built, draft });
+const { questions, data, issues, valid } = displayForm({ form: served, draft });
 ```
 
 Call it on every change. **`draft`** is what was entered, hidden questions included. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`data`** is what to send. `pickOf(option)` is what goes in the draft when an option is picked.
@@ -225,7 +225,7 @@ Call it on every change. **`draft`** is what was entered, hidden questions inclu
 **On submit**, the server does the same two steps again. What the page sent is only a draft.
 
 ```ts
-const { data, valid } = displayForm({ form: buildForm({ form, actor, context }), draft: submitted });
+const { data, valid } = displayForm({ form: serveForm({ form, actor, context }), draft: submitted });
 ```
 
 ### Writing conditions

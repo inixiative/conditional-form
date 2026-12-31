@@ -1,4 +1,4 @@
-import type { ComposedQuestion } from '../../shared/types';
+import type { ComposedQuestion } from '../shared/types';
 import { validateKeys } from './validateKeys';
 import { validateOrder } from './validateOrder';
 import { validatePicks } from './validatePicks';

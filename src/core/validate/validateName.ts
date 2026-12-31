@@ -1,6 +1,6 @@
 import { invariant } from 'es-toolkit';
-import { INPUTS } from '../../shared/inputs';
-import { VALUE_TYPES } from '../../shared/valueTypes';
+import { INPUTS } from '../shared/inputs';
+import { VALUE_TYPES } from '../shared/valueTypes';
 
 const NAMES: Record<'type' | 'input', readonly unknown[]> = { type: VALUE_TYPES, input: INPUTS };
 

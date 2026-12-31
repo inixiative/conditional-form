@@ -3,8 +3,8 @@ import {
   engineGlobals,
   registerEngineGlobals,
 } from '@inixiative/globals';
-import type { Input } from '../../shared/inputs';
-import type { ValueType } from '../../shared/valueTypes';
+import type { Input } from '../shared/inputs';
+import type { ValueType } from '../shared/valueTypes';
 import type { Column, Part } from './columns';
 import { validateModels } from './validateModels';
 

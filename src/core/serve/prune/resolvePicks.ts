@@ -1,8 +1,8 @@
 import type { CheckOptions } from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
+import { findPicker } from '../../shared/findPicker';
 import { mapTests } from '../../shared/mapTests';
 import type { ComposedQuestion } from '../../shared/types';
-import { findPicker } from '../findPicker';
 import { mapConditions } from '../mapConditions';
 import { resolvePicked } from './resolvePicked';
 
