@@ -5,8 +5,9 @@ README says how to use it; this says how it is put together, and what Aron has r
 
 ## Order is the design
 
-**A question reads only the ones above it.** That holds for every condition on it: `conditions`,
-`required`, `reask`, and the `conditions` of its options. `validateOrder` refuses the rest.
+**A question reads only the ones above it.** That holds for any field that takes a condition: today
+`conditions`, `required`, `reask`, and the `conditions` of its options. `validateOrder` refuses the
+rest. A new field that takes a condition goes in `listConditions`, which every check reads.
 
 - When a question must read one below it, change the order of the form. Don't sort the questions, and
   don't add an evaluation order: both were built and taken out.
