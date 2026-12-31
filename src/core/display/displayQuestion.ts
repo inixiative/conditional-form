@@ -1,5 +1,6 @@
 import { omit } from 'es-toolkit';
 import { findDefault } from '../shared/findDefault';
+import { isBlank } from '../shared/isBlank';
 import { isUnanswered } from '../shared/isUnanswered';
 import type { ComposedQuestion } from '../shared/types';
 import type { DisplayedOption, DisplayedQuestion, Holds } from './types';
@@ -7,7 +8,8 @@ import { workOutChoice } from './workOutChoice';
 import { workOutEntry } from './workOutEntry';
 
 /** A question with its answer, and whether it is drawn. One with a default is drawn only while it is
- *  asked again. Until then the default is the answer, whatever was entered. */
+ *  asked again. Until then the default is the answer, whatever was entered. It is too while what was
+ *  picked isn't offered, but not once the person has cleared it. */
 export const displayQuestion = (
   question: ComposedQuestion,
   entered: unknown,
@@ -24,7 +26,9 @@ export const displayQuestion = (
     .map(({ conditions: _, ...option }): DisplayedOption => option);
   const fallback = findDefault(question, options);
   const usesDefault = !isUnanswered(fallback) && !holds(reask);
-  const given = usesDefault || entered === undefined ? fallback : entered;
+  const isPicked = options !== undefined && ![entered].flat().every(isBlank);
+  const isGone = isPicked && isUnanswered(workOutChoice(type, options, entered).value);
+  const given = usesDefault || entered === undefined || isGone ? fallback : entered;
   const workedOut = options ? workOutChoice(type, options, given) : workOutEntry(question, given);
 
   const { value } = workedOut;

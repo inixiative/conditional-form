@@ -217,7 +217,7 @@ Call it on every change. **`draft`** is what was entered, hidden questions inclu
 | A `default` that isn't offered now | Not used: the question is asked. |
 | No options left | Hidden, and nothing is sent. |
 | One option left, pick several | Shown: ticking it is still a yes or no. |
-| A pick that is no longer offered | Counts as unanswered, and returns if the option does. |
+| A pick that is no longer offered | The default is the answer, or nothing without one. The pick returns if the option does. |
 | `Boolean` | When required, it must be true. |
 | A range with one end, or the wrong way round | Not sent, and reported as `invalidRange`. |
 | A test that an answer breaks, such as one of a date that reads text | That test fails. The rest of the condition still counts. |
