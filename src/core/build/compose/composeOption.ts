@@ -1,6 +1,6 @@
 import { isNil, omitBy } from 'es-toolkit';
-import { isOptionValue } from '../../shared/isOptionValue';
 import type { ComposedOption, OptionValue } from '../../shared/types';
+import { isOptionValue } from '../isOptionValue';
 import type { Option } from './types';
 
 export const composeOption = (option: Option | OptionValue): ComposedOption => {

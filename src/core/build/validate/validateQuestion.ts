@@ -1,9 +1,9 @@
 import { invariant } from 'es-toolkit';
 import { isAnswer } from '../../shared/isAnswer';
-import { isOptionValue } from '../../shared/isOptionValue';
 import { pickOf } from '../../shared/pickOf';
 import type { ComposedQuestion } from '../../shared/types';
 import type { ValueType } from '../../shared/valueTypes';
+import { isOptionValue } from '../isOptionValue';
 import { validateName } from './validateName';
 
 /** What can be wrong with a question by itself. */
