@@ -164,6 +164,9 @@ describe('buildForm', () => {
     const conditions = { all: [differs('a', 'b'), differs('b', 'c')] };
     const questions = [text('a', { default: 'x' }), text('b', { default: 'y' }), text('c')];
     expect(keysOf([...questions, text('why', { conditions })])).toEqual(['a', 'b', 'c', 'why']);
+    const isTierB = answered('b', { operator: 'equals', path: 'context:Organization.tier' });
+    const known = { any: [isTierB, answered('a', { operator: 'equals', path: 'b' })] };
+    expect(keysOf([...questions, text('why', { conditions: known })])).toEqual(['a', 'b', 'c']);
   });
 
   const lapsed = answered('context:Organization.trialEndsOn', {
