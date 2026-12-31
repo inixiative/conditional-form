@@ -1,16 +1,15 @@
-import { endpointKey, listFields } from '@inixiative/json-rules';
-import { mapKeys, toMerged, uniq, zipObject } from 'es-toolkit';
+import { listFields } from '@inixiative/json-rules';
+import { toMerged, uniq, zipObject } from 'es-toolkit';
 import type { ComposedQuestion } from '../../shared/types';
 import { answersToRecord } from '../answersToRecord';
 import { isWithin } from '../isWithin';
 import { listConditions } from '../listConditions';
-import type { PruneFormOptions } from './pruneForm';
 
-/** What is known before anyone answers: the actor, the context, and null for whatever else the
+/** What is known before anyone answers: what was given, and null for whatever else the
  *  conditions read that no question asks for. */
 export const listKnown = (
   questions: readonly ComposedQuestion[],
-  { actor, context = {} }: PruneFormOptions,
+  given: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> => {
   const unasked = uniq(questions.flatMap(listConditions).flatMap(listFields)).filter(
     (path) => !questions.some(({ key }) => isWithin(path, key)),
@@ -21,8 +20,5 @@ export const listKnown = (
     paths,
     paths.map(() => null),
   );
-  return toMerged(answersToRecord(nulls), {
-    ...(actor && { [endpointKey({ fieldMap: 'actor', model: actor.model })]: actor.record }),
-    ...mapKeys(context, (_, model) => endpointKey({ fieldMap: 'context', model })),
-  });
+  return toMerged(answersToRecord(nulls), given);
 };

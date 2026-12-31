@@ -11,7 +11,7 @@ export const formQuestionToQuestion = (row: unknown): Question & { position: unk
   const question = readRow('question', formQuestion.question);
   const { types, inputs } = formModels().question ?? {};
   return {
-    ...(question as Pick<Question, 'key' | 'label' | 'description'>),
+    ...(question as Pick<Question, 'key' | 'label' | 'description' | 'model'>),
     ...(formQuestion as Pick<Question, 'required' | 'default' | 'reask'>),
     position: formQuestion.position,
     id: question.id as Question['id'],

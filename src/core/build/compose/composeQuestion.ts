@@ -5,8 +5,8 @@ import type { Question } from './types';
 
 /** Copies the fields it names and no others: a question can carry more than a form should. */
 export const composeQuestion = (question: Question): ComposedQuestion => {
-  const { id, formQuestionId, key, type, input, label, description, conditions, required, reask } =
-    question;
+  const { id, formQuestionId, key, type, input, label, description, model } = question;
+  const { conditions, required, reask } = question;
   return omitBy(
     {
       id,
@@ -16,6 +16,7 @@ export const composeQuestion = (question: Question): ComposedQuestion => {
       input,
       label,
       description,
+      model,
       conditions: conditions ?? true,
       required: required ?? false,
       default: question.default === '' ? undefined : question.default,

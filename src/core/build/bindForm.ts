@@ -1,7 +1,8 @@
-import { bindRule, type CheckOptions, type Condition, listBindings } from '@inixiative/json-rules';
+import { bindRule, type CheckOptions, listBindings } from '@inixiative/json-rules';
 import { invariant } from 'es-toolkit';
 import type { ComposedQuestion } from '../shared/types';
 import { listConditions } from './listConditions';
+import { mapConditions } from './mapConditions';
 
 export type Bindings = NonNullable<CheckOptions['bindings']>;
 
@@ -10,17 +11,9 @@ export const bindForm = (
   questions: readonly ComposedQuestion[],
   bindings: Bindings,
 ): ComposedQuestion[] => {
-  const bind = (condition: Condition): Condition => bindRule(condition, bindings);
-  const bound = questions.map((question) => ({
-    ...question,
-    conditions: bind(question.conditions),
-    required: bind(question.required),
-    reask: bind(question.reask),
-    options: question.options?.map((option) => ({
-      ...option,
-      conditions: bind(option.conditions),
-    })),
-  }));
+  const bound = questions.map((question) =>
+    mapConditions(question, (condition) => bindRule(condition, bindings)),
+  );
   const [missing] = bound
     .flatMap(listConditions)
     .flatMap((condition) => listBindings(condition, { required: true }));

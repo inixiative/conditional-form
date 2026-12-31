@@ -15,7 +15,7 @@ A form is a list of questions in order, and **a question reads only the ones abo
 | --- | --- | --- |
 | `form` | the bucket | `formQuestions` |
 | `formQuestion` | a question on this form | `id`, `question`, `position`, `conditions`, `required`, `default`, `reask` |
-| `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `conditions`, `options` |
+| `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `model`, `conditions`, `options` |
 | `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions`, `writeIn` |
 
 ```ts
@@ -123,6 +123,7 @@ A condition can read three things:
 | `rounds` | The answer to a question above |
 | `actor:User.role` | Who fills the form in |
 | `context:Account.region` | Where the form is shown, or anything else you pass, by model |
+| `context:Template.isPro` | The row that was picked, in a question whose options are your templates |
 
 `{ bind: 'regions' }` in place of a `value` takes it from `bindings`, as in `check()` of [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).
 
@@ -149,6 +150,40 @@ What those decide is worked out on the server, and only questions are sent. So o
 
 It takes four steps, each in its own place: compose, bind, validate, prune.
 
+### Ask about the row that was picked
+
+When the options of a question are rows of yours, name their `model` on the question, and pass the rows in the context. An option and its row have the same `id`.
+
+```ts
+const templateId = {
+  key: 'templateId', type: 'String', input: 'select', label: 'Template',
+  model: 'Template',
+  options: templates.map(({ id, name }) => ({ id, label: name })),
+};
+
+buildForm({ questions: [templateId, ...], actor, context: { Template: templates } });
+```
+
+The questions below can then read the row:
+
+```ts
+{ field: 'context:Template.isPro', operator: 'equals', value: true }
+{ field: 'context:Template.team', operator: 'equals', path: 'actor:User.team' }
+```
+
+With several picks, say how many of them, with an `arrayOperator`:
+
+```ts
+{ field: 'context:Template', arrayOperator: 'all',
+  condition: { field: 'isPro', operator: 'equals', value: true } }
+```
+
+- **No row is sent.** The server tries each option, and the browser gets `{ field: 'templateId', operator: 'in', value: ['t1', 't3'] }`.
+- **Compare the row with a value, the actor or the context**, not with another answer: that is refused.
+- **One question for each model.** For two that pick a template, pass the rows under a second name, such as `BackupTemplate`.
+- **An option without a row**, such as a write-in, reads as a row with nothing in it.
+- **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing.
+
 ## Check a form when it is saved
 
 ```ts
@@ -160,6 +195,7 @@ It needs no bindings, and `buildForm` runs it too. It refuses:
 - **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
 - **Two questions with one key**, or a key inside another's.
 - **A condition on what is only around a question**: `configuration`, where the question is `configuration.rounds`.
+- **A test of a picked row that also reads another answer**, and one of several picks without an `arrayOperator`.
 - **A question that is wrong by itself**: no label, a type or an input that doesn't exist, an option or a default of another type.
 
 ## Display it

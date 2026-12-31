@@ -45,6 +45,8 @@ export type ComposedQuestion = {
   input: Input;
   label: string;
   description?: string;
+  /** The model whose rows are the options. It stays on the server. */
+  model?: string;
   /** When the question applies; `true` for always. */
   conditions: Condition;
   /** When an answer is required; `false` for never. */

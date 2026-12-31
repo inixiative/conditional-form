@@ -3,16 +3,21 @@ import { isEqual } from 'es-toolkit';
 import { set } from 'es-toolkit/compat';
 import type { BuiltForm, ComposedQuestion } from '../../shared/types';
 import { findKnownAnswer } from './findKnownAnswer';
+import { listGiven } from './listGiven';
 import { listKnown } from './listKnown';
 import { listKnownFor } from './listKnownFor';
 import { pruneQuestion } from './pruneQuestion';
 import { resolveByOptions } from './resolveByOptions';
+import { resolvePicks } from './resolvePicks';
+
+type Row = Readonly<Record<string, unknown>>;
 
 export type PruneFormOptions = {
   /** Who fills the form in. Conditions read `actor:User.role`. */
   actor?: { model: string; record: Record<string, unknown> };
-  /** Where the form is shown, or anything else, by model. Conditions read `context:Account.region`. */
-  context?: Readonly<Record<string, Record<string, unknown>>>;
+  /** Where the form is shown, or anything else, by model. Conditions read `context:Account.region`.
+   *  A list holds the rows a question picks from, by `id`. */
+  context?: Readonly<Record<string, Row | readonly Row[]>>;
   /** Defaults to the current time. */
   now?: Date;
 };
@@ -20,10 +25,12 @@ export type PruneFormOptions = {
 /** Leaves out what this person can't get to, and writes what is known into the conditions that stay.
  *  A question reads only the ones above it, so once from the top is enough. */
 export const pruneForm = (
-  questions: readonly ComposedQuestion[],
+  composed: readonly ComposedQuestion[],
   { actor, context, now = new Date() }: PruneFormOptions,
 ): BuiltForm => {
-  const known = listKnown(questions, { actor, context });
+  const given = listGiven({ actor, context });
+  const questions = resolvePicks(composed, given, { now });
+  const known = listKnown(questions, given);
   const kept: ComposedQuestion[] = [];
   const resolveOnce = (condition: Condition): Condition =>
     preResolve(resolveByOptions(condition, kept, { now }), listKnownFor(condition, known), { now });

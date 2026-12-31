@@ -26,6 +26,11 @@ rest. A new field that takes a condition goes in `listConditions`, which every c
 | Validate | `build/validate/` | Every check on the form. Also called when a form is saved, before there are bindings. |
 | Prune | `build/prune/` | Leaves out what this person can't get to, and writes in what is known. |
 
+Prune first turns each test of a picked row into one of the pick (`resolvePicks`):
+`context:Template.isPro` becomes `templateId in ['t1']`. A question's `model` says whose rows its
+options are, and an option and its row have the same `id`. It tries each option, so the test can't wait
+for another answer, and `validatePicks` refuses one that does. No row reaches the browser.
+
 Prune keeps a record of what is **known**: the actor, the context, and each answer that is certain
 before anyone types. For each question, `pruneQuestion` works out its conditions against that record.
 

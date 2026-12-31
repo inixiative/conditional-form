@@ -25,6 +25,9 @@ export type Question = {
   input: Input;
   label: string;
   description?: string | null;
+  /** The model whose rows are the options, matched by `id`. Conditions read the row that was picked:
+   *  `context:Template.isPro` for `Template`. */
+  model?: string | null;
   /** When the question applies. Absent: always. */
   conditions?: Condition | null;
   /** When an answer is required; `true` for always. Absent: never. */

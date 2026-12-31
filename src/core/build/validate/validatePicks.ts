@@ -1,0 +1,46 @@
+import { type Condition, endpointKey, listFields } from '@inixiative/json-rules';
+import { invariant } from 'es-toolkit';
+import { mapTests } from '../../shared/mapTests';
+import type { ComposedQuestion } from '../../shared/types';
+import { findPicker } from '../findPicker';
+import { isWithin } from '../isWithin';
+import { listConditions } from '../listConditions';
+import { readsPicked } from '../readsPicked';
+
+/** A test of a picked row is worked out for each option before the form is sent, so it can wait for
+ *  no other answer. */
+export const validatePicks = (questions: readonly ComposedQuestion[]): void => {
+  questions.forEach(({ key, model, options }, index) => {
+    if (model === undefined) return;
+    invariant(model && typeof model === 'string', `the model of ${key} must be a name`);
+    invariant(options?.length, `${key} picks a ${model}, so it needs options`);
+    const twin = questions.slice(0, index).find((each) => each.model === model);
+    invariant(!twin, `${twin?.key} and ${key} both pick a ${model}; give one a name of its own`);
+  });
+
+  for (const question of questions) {
+    const validateTest = (test: Condition): Condition => {
+      const picker = findPicker(test, questions);
+      if (!picker) return test;
+      const { key, model = '', type } = picker;
+      const other = questions.find((each) =>
+        listFields(test).some(
+          (path) => isWithin(path, each.key) || (each !== picker && readsPicked(path, each)),
+        ),
+      );
+      invariant(
+        !other,
+        `${question.key} compares the ${model} picked in ${key} with the answer to ${other?.key}; compare it with a value, the actor or the context`,
+      );
+      const rows = endpointKey({ fieldMap: 'context', model });
+      const { field, arrayOperator, orderBy, take, skip } = test as Record<string, unknown>;
+      const isOfEach = field === rows && arrayOperator && !(orderBy ?? take ?? skip);
+      invariant(
+        !type.endsWith('[]') || isOfEach,
+        `${key} takes several picks, so ${question.key} must read ${rows} with an arrayOperator, and without an order`,
+      );
+      return test;
+    };
+    for (const condition of listConditions(question)) mapTests(condition, validateTest);
+  }
+};
