@@ -114,6 +114,13 @@ describe('buildForm', () => {
     expect(form.evaluationOrder).toEqual(['fit.tall', 'size', 'why']);
   });
 
+  test('of several picks is in the order of the options, as the browser has it', () => {
+    const list = { type: 'String[]', input: 'multiSelect', default: ['m', 's'] } as const;
+    const sizes = choice('sizes', { s: undefined, m: undefined }, list);
+    const first = text('first', { conditions: answerIs('sizes.0', 's') });
+    expect(build([sizes, first], {}).questions[1]).toEqual(text('first'));
+  });
+
   test('rules out what a default does when the context says not to ask again', () => {
     const questions = [
       text('a', { default: 'x', reask: organizationIs('tier', 'pro') }),
