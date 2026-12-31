@@ -158,11 +158,12 @@ describe('buildForm', () => {
     }
   });
 
-  test('answers a test of two known answers in one group', () => {
-    const conditions = answered('fit.from', { operator: 'equals', path: 'fit.to' });
-    const [from, to] = ['fit.from', 'fit.to'].map((key) => text(key, { default: 'x' }));
-    const questions = [from, to, text('why', { conditions })] as ComposedQuestion[];
-    expect(build(questions, {}).questions[2]).toEqual(text('why'));
+  test('keeps them when one condition compares an answer on both sides', () => {
+    const differs = (field: string, path: string) =>
+      answered(field, { operator: 'notEquals', path });
+    const conditions = { all: [differs('a', 'b'), differs('b', 'c')] };
+    const questions = [text('a', { default: 'x' }), text('b', { default: 'y' }), text('c')];
+    expect(keysOf([...questions, text('why', { conditions })])).toEqual(['a', 'b', 'c', 'why']);
   });
 
   const lapsed = answered('context:Organization.trialEndsOn', {
