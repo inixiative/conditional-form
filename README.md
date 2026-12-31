@@ -140,7 +140,7 @@ What those decide is worked out on the server, and only questions are sent. So o
 // in California the browser gets: { field: 'employees', operator: 'greaterThan', value: 50 }
 ```
 
-- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does the text of a removed write-in.
+- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does the text of a removed write-in. What only a mix of answers to several questions rules out can stay in the form, and never shows.
 - **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it.
 - **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
 - **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.

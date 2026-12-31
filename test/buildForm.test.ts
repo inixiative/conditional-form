@@ -275,6 +275,15 @@ describe('an option this person cannot have', () => {
     expect(JSON.stringify(form)).not.toContain('"legal"');
   });
 
+  test('may be one that its own question rules out', () => {
+    const isSales = answerIs('department', 'sales');
+    const options = { audit: isSales, payroll: answerIs('department', 'people'), any: undefined };
+    const team = choice('team', options, { conditions: isSales });
+    expect(build([department, team], { tier: 'pro' }).questions[1]).toEqual(
+      choice('team', { audit: isSales, any: undefined }, { conditions: isSales }),
+    );
+  });
+
   test('takes its part of a condition along', () => {
     const isSales = answerIs('department', 'sales');
     const conditions = { any: [isLegal, isSales] };
