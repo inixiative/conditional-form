@@ -1,44 +1,35 @@
-import type { CheckOptions, Condition, ConditionNode } from '@inixiative/json-rules';
-import { holdsFor } from '../shared/holdsFor';
-import { mapTests } from '../shared/mapTests';
+import {
+  type CheckOptions,
+  type Condition,
+  check,
+  listFields,
+  mapCondition,
+} from '@inixiative/json-rules';
+import { uniq } from 'es-toolkit';
+import { answersToRecord } from '../shared/answersToRecord';
 import { pickOf } from '../shared/pickOf';
-import type { Answers, ComposedQuestion } from '../shared/types';
-import { listAnswersRead } from './listAnswersRead';
+import type { ComposedQuestion } from '../shared/types';
 
-// What asks the same of each pick in a list, so the picks one by one speak for any of them.
-const ASKED_OF_EACH_PICK = ['contains', 'notContains', 'any', 'none', 'all'];
-
-const asksEachPick = (test: ConditionNode, key: string): boolean =>
-  test.field === key &&
-  ASKED_OF_EACH_PICK.includes(String(test.arrayOperator ?? test.operator)) &&
-  listAnswersRead({ ...test, field: '_' } as Condition, [key]).length === 0;
-
-/** Answers what comes out the same whichever of a question's options is picked, or none: what waits
- *  for an option this person can't have never holds. */
+/** Answers each test of a question that comes out the same whichever option is picked, or none. So
+ *  what waits for an option this person can't have never holds. */
 export const settleByOptions = (
   condition: Condition,
-  unanswered: ReadonlyMap<string, ComposedQuestion>,
-  rowWith: (answers: Answers) => Record<string, unknown>,
+  questions: ReadonlyMap<string, ComposedQuestion>,
   checkOptions: CheckOptions,
-): Condition => {
-  const settle = (node: ConditionNode, isJoin: boolean): Condition => {
-    const unsettled = node as Condition;
-    const [key = '', ...others] = listAnswersRead(unsettled, unanswered.keys());
-    const { type = '', options } = unanswered.get(key) ?? {};
-    if (!options || others.length > 0) return unsettled;
-    const isList = type.endsWith('[]');
-    if (isList && (isJoin || !asksEachPick(node, key))) return unsettled;
-
-    const holdsWith = (answer: Answers) => holdsFor(unsettled, rowWith(answer), checkOptions);
-    const whenUnanswered = holdsWith({});
-    const isSettled = options
-      .map(pickOf)
-      .every((pick) => holdsWith({ [key]: isList ? [pick] : pick }) === whenUnanswered);
-    return isSettled ? whenUnanswered : unsettled;
-  };
-  return mapTests(
-    condition,
-    (test) => settle(test, false),
-    (join) => settle(join, true),
-  );
-};
+): Condition =>
+  mapCondition(condition, {
+    below: () => false,
+    after: (node) => {
+      const test = node as Condition;
+      const { key, type, options } = questions.get(String(node.field)) ?? {};
+      if (!key || !options || listFields(test).length > 1) return test;
+      const isList = type?.endsWith('[]');
+      // Of a list, only these ask each pick by itself.
+      if (isList && !['contains', 'notContains'].includes(String(node.operator))) return test;
+      const answers = options.map(pickOf).map((pick) => (isList ? [pick] : pick));
+      const results = [undefined, ...answers].map(
+        (answer) => check(test, answersToRecord({ [key]: answer }), checkOptions) === true,
+      );
+      return uniq(results).length === 1 ? (results[0] as boolean) : test;
+    },
+  });

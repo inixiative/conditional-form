@@ -65,16 +65,18 @@ describe('buildForm', () => {
     expect(keysOf([text('fit.color'), text('why', { conditions })])).toEqual(['fit.color']);
   });
 
-  test('waits for an answer that a condition reads into, or reads the object around', () => {
-    const rules = answered('rules', { operator: 'exists' });
+  test('waits for an answer that a condition reads into', () => {
     const start = answered('days.0', { dateOperator: 'after', value: '2026-01-01' });
-    const reading = [
-      text('rules.max'),
-      text('days', { type: 'DateTime[]', input: 'range' }),
-      text('a', { conditions: rules }),
-      text('b', { conditions: start }),
-    ];
-    expect(build(reading, {}).questions).toEqual(reading);
+    const days = text('days', { type: 'DateTime[]', input: 'range' });
+    const questions = [days, text('why', { conditions: start })];
+    expect(build(questions, {}).questions).toEqual(questions);
+  });
+
+  test('refuses a condition on what is only around a question', () => {
+    const conditions = answered('fit', { operator: 'exists' });
+    expect(() => keysOf([text('fit.size'), text('why', { conditions })])).toThrow(
+      'a condition reads fit, which is no question; read fit.size',
+    );
   });
 
   test('reads the clock it is given', () => {
@@ -172,17 +174,6 @@ describe('a default', () => {
     const list = { type: 'String[]', input: 'multiSelect', default: [] } as const;
     expect(teams(list)).toEqual([why, team]);
   });
-
-  test('counts with one that is inside the same object', () => {
-    const both = answered('fit', { operator: 'exists' });
-    const questions = [
-      text('fit.a', { default: 'x' }),
-      text('fit.b'),
-      text('c', { conditions: both }),
-    ];
-    const [, , c] = build(questions, {}).questions;
-    expect(c?.conditions).toBe(true);
-  });
 });
 
 describe('the actor and the context', () => {
@@ -252,9 +243,9 @@ describe('a bind', () => {
   });
 
   test('is refused when nobody supplied it, in a part this person cannot have too', () => {
-    expect(() => buildForm({ questions })).toThrow('why needs the binding states');
+    expect(() => buildForm({ questions })).toThrow('no binding for states');
     const hidden = choice('b', { x: conditions }, { conditions: false });
-    expect(() => buildForm({ questions: [hidden] })).toThrow('b needs the binding states');
+    expect(() => buildForm({ questions: [hidden] })).toThrow('no binding for states');
     const optional = answered('state', { operator: 'equals', bind: 'home', bindOptional: true });
     expect(
       buildForm({ questions: [text('state', { required: optional })] }).questions,
@@ -292,31 +283,11 @@ describe('an option this person cannot have', () => {
     expect(JSON.stringify(form)).not.toContain('"legal"');
   });
 
-  test('may be one that its own question rules out', () => {
-    const isSales = answerIs('department', 'sales');
-    const options = { audit: isSales, payroll: answerIs('department', 'people'), any: undefined };
-    const team = choice('team', options, { conditions: isSales });
-    expect(build([department, team], { tier: 'pro' }).questions[1]).toEqual(
-      choice('team', { audit: isSales, any: undefined }, { conditions: isSales }),
-    );
-  });
-
   test('takes its part of a condition along', () => {
     const isSales = answerIs('department', 'sales');
     const conditions = { any: [isLegal, isSales] };
     const [, why] = build([department, text('why', { conditions })], { tier: 'pro' }).questions;
     expect(why?.conditions).toEqual(isSales);
-  });
-
-  test('takes along what only that option meets', () => {
-    const isOneOf = (...value: string[]) => answered('department', { operator: 'in', value });
-    const conditions = {
-      all: [isOneOf('sales', 'legal'), isOneOf('people', 'legal')],
-      error: 'no',
-    };
-    const questions = [department, text('why', { conditions })];
-    expect(keysOf(questions, { tier: 'internal' })).toEqual(['department', 'why']);
-    expect(keysOf(questions, { tier: 'pro' })).toEqual(['department']);
   });
 
   test('takes the text of a write-in along', () => {

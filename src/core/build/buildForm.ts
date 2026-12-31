@@ -1,14 +1,17 @@
-import { type CheckOptions, type Condition, listFields, preResolve } from '@inixiative/json-rules';
-import { answersToRecord } from '../shared/answersToRecord';
-import type { Answers, BuiltForm, ComposedQuestion } from '../shared/types';
+import {
+  type CheckOptions,
+  type Condition,
+  listBindings,
+  preResolve,
+} from '@inixiative/json-rules';
+import { invariant } from 'es-toolkit';
+import { set } from 'es-toolkit/compat';
+import type { BuiltForm, ComposedQuestion } from '../shared/types';
 import { findSettledAnswer } from './findSettledAnswer';
-import { isReadBy } from './isReadBy';
-import { keepQuestion } from './keepQuestion';
-import { nullWhereMissing } from './nullWhereMissing';
+import { listDecidingConditions } from './listDecidingConditions';
+import { listKnown } from './listKnown';
 import { orderQuestions } from './orderQuestions';
-import { rowWithActorAndContext } from './rowWithActorAndContext';
 import { settleByOptions } from './settleByOptions';
-import { validateBindings } from './validateBindings';
 
 export type BuildFormOptions = {
   /** From `composeForm` or `composeFreeForm`. */
@@ -25,48 +28,43 @@ export type BuildFormOptions = {
 
 /** Builds one person's form from the total one. What the actor, the context and the bindings decide
  *  is worked out and written in, and every question and option that can't be reached is left out. */
-export const buildForm = ({
-  questions,
-  actor,
-  context,
-  bindings,
-  now = new Date(),
-}: BuildFormOptions): BuiltForm => {
-  validateBindings(questions, bindings);
-  const checkOptions = { bindings, now };
-  const given = rowWithActorAndContext({ actor, context });
-  const kept = new Map<string, ComposedQuestion>();
-  const unanswered = new Map<string, ComposedQuestion>();
-  const settledAnswers: Answers = {};
+export const buildForm = (options: BuildFormOptions): BuiltForm => {
+  const { questions, bindings = {}, now = new Date() } = options;
+  const conditions = questions.flatMap((each) => [...listDecidingConditions(each), each.required]);
+  // The browser has no bindings, so none may be left in the form.
+  for (const name of conditions.flatMap((each) => listBindings(each, { required: true })))
+    invariant(Object.hasOwn(bindings, name), `no binding for ${name}`);
 
-  const rowWith = (answers: Answers) => ({
-    ...answersToRecord({ ...settledAnswers, ...answers }),
-    ...given,
+  const known = listKnown(conditions, options);
+  const built = new Map<string, ComposedQuestion>();
+  const checkOptions = { bindings, now };
+  const resolve = (condition: Condition): Condition =>
+    preResolve(settleByOptions(condition, built, checkOptions), known, checkOptions);
+  const resolveConditions = <Value extends { conditions: Condition }>(value: Value): Value => ({
+    ...value,
+    conditions: resolve(value.conditions),
   });
-  const apply = (condition: Condition): Condition => {
-    const settled = settleByOptions(condition, unanswered, rowWith, checkOptions);
-    // What no question can still answer is known to be empty.
-    const closed = listFields(settled).filter(
-      (path) => ![...unanswered.keys()].some((key) => isReadBy(key, path)),
-    );
-    const left = preResolve(settled, nullWhereMissing(rowWith({}), closed), checkOptions);
-    // As the browser will have it, so the server works the same form out.
-    return JSON.parse(JSON.stringify(left));
-  };
 
   for (const each of orderQuestions(questions)) {
-    const question = keepQuestion(each, apply);
-    if (!question) continue;
-    kept.set(question.key, question);
-    const answer = findSettledAnswer(question);
-    if (answer === undefined) unanswered.set(question.key, question);
-    else settledAnswers[question.key] = answer;
+    const question = resolveConditions(each);
+    if (question.conditions !== false) {
+      question.reask = resolve(question.reask);
+      question.options = question.options
+        ?.map(resolveConditions)
+        .filter((option) => option.conditions !== false);
+    }
+    const isLeftOut = question.conditions === false || question.options?.length === 0;
+    if (!isLeftOut) built.set(question.key, question);
+    const answer = isLeftOut ? null : findSettledAnswer(question);
+    if (answer !== undefined) set(known, question.key.split('.'), answer);
   }
-  return {
-    questions: questions.flatMap(({ key }): ComposedQuestion[] => {
-      const question = kept.get(key);
-      return question ? [{ ...question, required: apply(question.required) }] : [];
-    }),
-    evaluationOrder: [...kept.keys()],
+
+  const form: BuiltForm = {
+    questions: questions
+      .flatMap(({ key }) => built.get(key) ?? [])
+      .map((question) => ({ ...question, required: resolve(question.required) })),
+    evaluationOrder: [...built.keys()],
   };
+  // As the browser will have it, so the server works the same form out.
+  return JSON.parse(JSON.stringify(form));
 };
