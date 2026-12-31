@@ -1,12 +1,12 @@
 export { type BuildFormOptions, buildForm } from './core/build/buildForm';
-export { composeForm } from './core/build/composeForm';
-export { composeFreeForm } from './core/build/composeFreeForm';
+export { composeForm } from './core/build/compose/composeForm';
+export { composeFreeForm } from './core/build/compose/composeFreeForm';
 export type {
   ConditionalFormEngineGlobals,
   ConditionalFormModels,
-} from './core/build/engineGlobals';
-export type { Option, Question } from './core/build/types';
-export { validateQuestions } from './core/build/validateQuestions';
+} from './core/build/compose/engineGlobals';
+export type { Option, Question } from './core/build/compose/types';
+export { validateForm } from './core/build/validate/validateForm';
 export { INPUTS, type Input } from './core/shared/inputs';
 export type {
   AnswerValue,

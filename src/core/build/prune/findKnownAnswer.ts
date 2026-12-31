@@ -1,10 +1,10 @@
-import { findDefault } from '../shared/findDefault';
-import { isUnanswered } from '../shared/isUnanswered';
-import { pickOf } from '../shared/pickOf';
-import type { AnswerValue, ComposedQuestion } from '../shared/types';
+import { findDefault } from '../../shared/findDefault';
+import { isUnanswered } from '../../shared/isUnanswered';
+import { pickOf } from '../../shared/pickOf';
+import type { AnswerValue, ComposedQuestion } from '../../shared/types';
 
-/** The answer a question has whatever this person enters: its default, or the one option left. */
-export const findSettledAnswer = (question: ComposedQuestion): AnswerValue | undefined => {
+/** The answer a question has whatever is entered: its default, or the one option left. */
+export const findKnownAnswer = (question: ComposedQuestion): AnswerValue | undefined => {
   const { conditions, reask, type, options } = question;
   if (conditions !== true) return undefined;
   const alwaysOffered = options?.filter((option) => option.conditions === true);

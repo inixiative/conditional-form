@@ -4,7 +4,7 @@
 
 **Headless conditional forms on [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).** It draws nothing and stores nothing. MIT licensed.
 
-There are two ways to make a form, and both give you the same list of questions with their options:
+A form is a list of questions in order, and **a question reads only the ones above it**. There are two ways to make one, and both give you the same list:
 
 - **`composeForm`** takes a form you store.
 - **`composeFreeForm`** takes questions you already have.
@@ -109,7 +109,7 @@ The pick stays an ordinary answer, so conditions and counts read it as before. S
 
 ```ts
 const built = buildForm({
-  questions,
+  form, // as you store it, or `questions` for a free form
   actor: { model: 'User', record: user },
   context: { Account: account },
   bindings: { regions: ['CA', 'NV'] },
@@ -120,7 +120,7 @@ A condition can read three things:
 
 | Written as | Reads |
 | --- | --- |
-| `rounds` | An answer in the form |
+| `rounds` | The answer to a question above |
 | `actor:User.role` | Who fills the form in |
 | `context:Account.region` | Where the form is shown, or anything else you pass, by model |
 
@@ -145,22 +145,22 @@ What those decide is worked out on the server, and only questions are sent. So o
 - **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
 - **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
 - **A default that isn't asked again, or the only option left, is an answer already**, so what it rules out is left out too. The answer itself does reach the browser.
-- **Questions can be decided by later ones.** The order to work them out in comes with the form.
 - **A question this form doesn't ask is unanswered.** A condition can read it, so one question can be used in forms that ask different things.
+
+It takes four steps, each in its own place: compose, bind, validate, prune.
 
 ## Check a form when it is saved
 
 ```ts
-validateQuestions(composeForm(form));
+validateForm(composeForm(form));
 ```
 
-`composeForm` refuses a question that is wrong by itself, such as a default of the wrong type. `validateQuestions` refuses what is wrong between them:
+It needs no bindings, and `buildForm` runs it too. It refuses:
 
-- **Questions that decide each other**, however long the loop, through options too. It is refused even when no one person could meet it. Only `conditions` count: `required` and `reask` change no answer, so they can read any question.
-- **Two questions with one key.**
+- **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
+- **Two questions with one key**, or a key inside another's.
 - **A condition on what is only around a question**: `configuration`, where the question is `configuration.rounds`.
-
-`buildForm` runs it too.
+- **A question that is wrong by itself**: no label, a type or an input that doesn't exist, an option or a default of another type.
 
 ## Types and inputs
 

@@ -60,9 +60,4 @@ export type ComposedQuestion = {
 };
 
 /** One person's form, as plain JSON for a browser. */
-export type BuiltForm = {
-  /** In display order. */
-  questions: readonly ComposedQuestion[];
-  /** The order the questions are worked out in, which can differ from the one they show in. */
-  evaluationOrder: readonly string[];
-};
+export type BuiltForm = { questions: readonly ComposedQuestion[] };
