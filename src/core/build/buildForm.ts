@@ -1,60 +1,69 @@
-import { type CheckOptions, type Condition, check } from '@inixiative/json-rules';
+import { type CheckOptions, type Condition, reflectCondition } from '@inixiative/json-rules';
 import { answersToRecord } from '../shared/answersToRecord';
-import { mapTests } from '../shared/mapTests';
-import type { Answers, AnswerValue, BuiltForm, ComposedQuestion } from '../shared/types';
-import { isAnsweredByDefault } from './isAnsweredByDefault';
+import type { Answers, BuiltForm, ComposedQuestion } from '../shared/types';
+import { findSettledAnswer } from './findSettledAnswer';
 import { keepQuestion } from './keepQuestion';
-import { listAnswersRead } from './listAnswersRead';
 import { orderQuestions } from './orderQuestions';
-import { pickComparedContext } from './pickComparedContext';
-import { refuseContextInList } from './refuseContextInList';
+import { refuseWholeRecords } from './refuseWholeRecords';
+import { rowWithActorAndContext } from './rowWithActorAndContext';
+import { settleByOptions } from './settleByOptions';
+import { validateBindings } from './validateBindings';
 
 export type BuildFormOptions = {
   /** From `composeForm` or `composeFreeForm`. */
   questions: readonly ComposedQuestion[];
-  /** Who the form is for, by `map:Model`: `{ 'actor:User': user }`. */
-  context: Readonly<Record<string, unknown>>;
-  /** `now` defaults to the current time. */
-  checkOptions?: CheckOptions;
+  /** Who fills the form in. Conditions read `actor:User.role`. */
+  actor?: { model: string; record: Record<string, unknown> };
+  /** Where the form is shown, or anything else, by model. Conditions read `context:Account.region`. */
+  context?: Readonly<Record<string, Record<string, unknown>>>;
+  /** The values of `{ bind }` in conditions. */
+  bindings?: CheckOptions['bindings'];
+  /** Defaults to the current time. */
+  now?: Date;
 };
 
-/** Builds one person's form. Every test that waits for no answer is replaced by its result, and what
- *  those results rule out is left out, with whatever depends only on it. A default that is not asked
- *  again is an answer already. */
-export const buildForm = ({ questions, context, checkOptions }: BuildFormOptions): BuiltForm => {
-  const misnamed = Object.keys(context).find((name) => !name.includes(':'));
-  if (misnamed !== undefined)
-    throw new Error(`name the context by map:Model (actor:User), not ${misnamed}`);
-
-  const options = { now: new Date(), ...checkOptions };
+/** Builds one person's form from the total one. What the actor, the context and the bindings decide
+ *  is worked out and written in, and every question and option that can't be reached is left out. */
+export const buildForm = ({
+  questions,
+  actor,
+  context,
+  bindings,
+  now = new Date(),
+}: BuildFormOptions): BuiltForm => {
+  validateBindings(questions, bindings);
+  const checkOptions = { bindings, now };
+  const given = rowWithActorAndContext({ actor, context });
   const kept = new Map<string, ComposedQuestion>();
-  const unanswered = new Set<string>();
-  const answers: Answers = {};
-  let data = context;
-  const apply = (condition: Condition) =>
-    mapTests(condition, (test) => {
-      if (listAnswersRead(test, unanswered).length === 0)
-        return check(test, data, options) === true;
-      refuseContextInList(test);
-      return test;
-    });
+  const unanswered = new Map<string, ComposedQuestion>();
+  const settledAnswers: Answers = {};
+
+  const rowWith = (answers: Answers) => ({
+    ...answersToRecord({ ...settledAnswers, ...answers }),
+    ...given,
+  });
+  const apply = (condition: Condition): Condition => {
+    refuseWholeRecords(condition, given);
+    const settled = settleByOptions(condition, unanswered, rowWith, checkOptions);
+    const unknown = [...unanswered.keys()];
+    const left = reflectCondition(settled, rowWith({}), { ...checkOptions, unknown });
+    // As the browser will have it, so the server works the same form out.
+    return JSON.parse(JSON.stringify(left));
+  };
 
   for (const each of orderQuestions(questions)) {
     const question = keepQuestion(each, apply);
     if (!question) continue;
     kept.set(question.key, question);
-    if (isAnsweredByDefault(question)) {
-      answers[question.key] = question.default as AnswerValue;
-      data = { ...context, ...answersToRecord(answers) };
-    } else unanswered.add(question.key);
+    const answer = findSettledAnswer(question);
+    if (answer === undefined) unanswered.set(question.key, question);
+    else settledAnswers[question.key] = answer;
   }
-  const keptQuestions = questions.flatMap(({ key }): ComposedQuestion[] => {
-    const question = kept.get(key);
-    return question ? [{ ...question, required: apply(question.required) }] : [];
-  });
   return {
-    questions: keptQuestions,
+    questions: questions.flatMap(({ key }): ComposedQuestion[] => {
+      const question = kept.get(key);
+      return question ? [{ ...question, required: apply(question.required) }] : [];
+    }),
     evaluationOrder: [...kept.keys()],
-    context: pickComparedContext(keptQuestions, context),
   };
 };

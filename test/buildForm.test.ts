@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition } from '@inixiative/json-rules';
-import { buildForm, type ComposedQuestion } from '../src';
+import { type BuildFormOptions, buildForm, type ComposedQuestion, composeFreeForm } from '../src';
 import { answered, answerIs, checkbox, choice, organizationIs, text } from './fixtures';
 
 const isTier = (value: string) => organizationIs('tier', value);
 const build = (questions: ComposedQuestion[], organization: Record<string, unknown>) =>
-  buildForm({ questions, context: { 'tenant:Organization': organization } });
+  buildForm({ questions, context: { Organization: organization } });
 const keysOf = (questions: ComposedQuestion[], organization: Record<string, unknown> = {}) =>
   build(questions, organization).questions.map(({ key }) => key);
 
 const seats = text('seats', { type: 'Int', input: 'number' });
 const overCapacity = answered('seats', {
   operator: 'greaterThan',
-  path: 'tenant:Organization.capacity',
+  path: 'context:Organization.capacity',
 });
 
 describe('buildForm', () => {
@@ -29,11 +29,10 @@ describe('buildForm', () => {
     const form = build(questions, { tier: 'pro' });
     expect(form.questions).toEqual([
       checkbox('wholesale'),
-      text('discount', { conditions: { all: [wholesale] } }),
-      text('coupon', { conditions: { any: [wholesale] } }),
+      text('discount', { conditions: wholesale }),
+      text('coupon', { conditions: wholesale }),
       choice('delivery', { post: undefined, courier: true }),
     ]);
-    expect(form.context).toEqual({});
     expect(keysOf(questions, { tier: 'free' })).toEqual(['wholesale', 'coupon', 'delivery']);
   });
 
@@ -73,15 +72,15 @@ describe('buildForm', () => {
   });
 
   test('reads the clock it is given', () => {
-    const conditions = answered('tenant:Organization.since', {
+    const conditions = answered('context:Organization.since', {
       dateOperator: 'before',
       value: { ago: { days: 3 } },
     });
     const at = (now?: string) =>
       buildForm({
         questions: [text('a', { conditions })],
-        context: { 'tenant:Organization': { since: '2020-01-01' } },
-        ...(now && { checkOptions: { now: new Date(now) } }),
+        context: { Organization: { since: '2020-01-01' } },
+        ...(now && { now: new Date(now) }),
       }).questions.length;
     expect([at(), at('2020-01-02T00:00:00Z')]).toEqual([1, 0]);
   });
@@ -115,7 +114,7 @@ describe('buildForm', () => {
     expect(keysOf([text('a', { required: b }), text('b', { required: a })])).toEqual(['a', 'b']);
   });
 
-  const lapsed = answered('tenant:Organization.trialEndsOn', {
+  const lapsed = answered('context:Organization.trialEndsOn', {
     dateOperator: 'before',
     value: '2026-01-01',
   });
@@ -179,73 +178,272 @@ describe('a default', () => {
   });
 });
 
+describe('the actor and the context', () => {
+  const isAdmin = answerIs('actor:User.role', 'admin');
+  const keysFor = (questions: ComposedQuestion[], given: Partial<BuildFormOptions>) =>
+    buildForm({ questions, ...given }).questions.map(({ key }) => key);
+  const actor = (role: string) => ({ model: 'User', record: { id: 'u1', role } });
+
+  test('are read by map and model', () => {
+    const questions = [
+      text('salary', { conditions: isAdmin }),
+      text('token', { conditions: answered('actor:Token.id', { operator: 'exists' }) }),
+      text('permit', { conditions: answerIs('context:Account.region', 'CA') }),
+    ];
+    const context = { Account: { region: 'CA' } };
+    expect(keysFor(questions, { actor: actor('admin'), context })).toEqual(['salary', 'permit']);
+    expect(keysFor(questions, { actor: actor('member') })).toEqual([]);
+    expect(keysFor(questions, { actor: { model: 'Token', record: { id: 't1' } } })).toEqual([
+      'token',
+    ]);
+  });
+
+  test('one question can ask something else in each region', () => {
+    const region = (value: string) => answerIs('context:Account.region', value);
+    const over = (value: number) => answered('employees', { operator: 'greaterThan', value });
+    const employees = text('employees', { type: 'Int', input: 'number' });
+    const conditions = {
+      any: [{ all: [region('CA'), over(50)] }, { all: [region('NY'), over(100)] }],
+    };
+    const inRegion = (value: string) =>
+      buildForm({
+        questions: [employees, text('plan', { conditions })],
+        context: { Account: { region: value } },
+      }).questions;
+    expect(inRegion('CA')).toEqual([employees, text('plan', { conditions: over(50) })]);
+    expect(inRegion('NY')).toEqual([employees, text('plan', { conditions: over(100) })]);
+    expect(inRegion('NV')).toEqual([employees]);
+  });
+
+  test('read as check() reads them when they are missing', () => {
+    const conditions = answered('actor:User.role', { operator: 'notEquals', value: 'admin' });
+    expect(keysFor([text('a', { conditions })], {})).toEqual(['a']);
+    const signedIn = answered('actor:User.id', { operator: 'exists' });
+    expect(keysFor([text('a', { conditions: { all: [signedIn, conditions] } })], {})).toEqual([]);
+  });
+});
+
+describe('a bind', () => {
+  const conditions = answered('state', { operator: 'in', bind: 'states' });
+  const questions = [text('state'), text('why', { conditions })];
+
+  test('gets its value before the form is sent', () => {
+    const form = buildForm({ questions, bindings: { states: ['CA', 'NV'] } });
+    expect(form.questions[1]?.conditions).toEqual(
+      answered('state', { operator: 'in', value: ['CA', 'NV'] }),
+    );
+  });
+
+  test('is refused when nobody supplied it, in a part this person cannot have too', () => {
+    expect(() => buildForm({ questions })).toThrow('why needs the binding states');
+    const hidden = choice('b', { x: conditions }, { conditions: false });
+    expect(() => buildForm({ questions: [hidden] })).toThrow('b needs the binding states');
+    const optional = answered('state', { operator: 'equals', bind: 'home', bindOptional: true });
+    expect(
+      buildForm({ questions: [text('state', { required: optional })] }).questions,
+    ).toHaveLength(1);
+  });
+});
+
+describe('an option this person cannot have', () => {
+  const isInternal = isTier('internal');
+  const department = choice('department', {
+    sales: undefined,
+    people: undefined,
+    legal: isInternal,
+  });
+  const isLegal = answerIs('department', 'legal');
+  const matter = text('matter', { conditions: isLegal });
+
+  test('takes what waits for it along', () => {
+    const questions = [
+      department,
+      matter,
+      text('urgent', { conditions: answered('matter', { operator: 'exists' }) }),
+      text('notLegal', {
+        conditions: answered('department', { operator: 'notEquals', value: 'legal' }),
+      }),
+    ];
+    expect(keysOf(questions, { tier: 'internal' })).toEqual([
+      'department',
+      'matter',
+      'urgent',
+      'notLegal',
+    ]);
+    const form = build(questions, { tier: 'pro' });
+    expect(form.questions.map(({ key }) => key)).toEqual(['department', 'notLegal']);
+    expect(JSON.stringify(form)).not.toContain('"legal"');
+  });
+
+  test('takes its part of a condition along', () => {
+    const isSales = answerIs('department', 'sales');
+    const conditions = { any: [isLegal, isSales] };
+    const [, why] = build([department, text('why', { conditions })], { tier: 'pro' }).questions;
+    expect(why?.conditions).toEqual(isSales);
+  });
+
+  test('takes along what only that option meets', () => {
+    const isOneOf = (...value: string[]) => answered('department', { operator: 'in', value });
+    const conditions = {
+      all: [isOneOf('sales', 'legal'), isOneOf('people', 'legal')],
+      error: 'no',
+    };
+    const questions = [department, text('why', { conditions })];
+    expect(keysOf(questions, { tier: 'internal' })).toEqual(['department', 'why']);
+    expect(keysOf(questions, { tier: 'pro' })).toEqual(['department']);
+  });
+
+  test('takes the text of a write-in along', () => {
+    const source = (type: 'String' | 'String[]') =>
+      composeFreeForm([
+        {
+          key: 'source',
+          label: 'Source',
+          type,
+          input: type === 'String' ? 'select' : 'multiSelect',
+          options: [
+            'news',
+            'friend',
+            { value: 'other', label: 'Other', writeIn: true, conditions: isInternal },
+          ],
+        },
+      ]);
+    for (const type of ['String', 'String[]'] as const) {
+      expect(keysOf(source(type), { tier: 'internal' })).toEqual(['source', 'sourceWriteIn']);
+      expect(keysOf(source(type), { tier: 'pro' })).toEqual(['source']);
+    }
+  });
+
+  test('may leave one, which is then the answer', () => {
+    const size = choice('size', { s: undefined, xl: isInternal });
+    const questions = [
+      size,
+      text('fit', { conditions: answerIs('size', 'xl') }),
+      text('small', { conditions: answerIs('size', 's') }),
+    ];
+    expect(build(questions, { tier: 'pro' }).questions).toEqual([
+      choice('size', { s: undefined }),
+      text('small'),
+    ]);
+  });
+
+  test('may leave one that is only sometimes the answer', () => {
+    const size = choice('size', { s: undefined }, { conditions: answerIs('other', 'x') });
+    const small = text('small', { conditions: answerIs('size', 's') });
+    const several = choice('sizes', { s: undefined }, { type: 'String[]', input: 'multiSelect' });
+    const many = text('many', {
+      conditions: answered('sizes', { operator: 'contains', value: 's' }),
+    });
+    const questions = [text('other'), size, small, several, many];
+    expect(build(questions, {}).questions).toEqual(questions);
+  });
+
+  test('says nothing of a condition that waits for another question too', () => {
+    const size = choice('size', { s: undefined, m: undefined });
+    const conditions = { all: [answerIs('department', 'sales'), answerIs('size', 'm')] };
+    const questions = [department, size, text('why', { conditions })];
+    expect(keysOf(questions, { tier: 'pro' })).toEqual(['department', 'size', 'why']);
+  });
+
+  test('says nothing of a list compared as a whole', () => {
+    const sizes = choice(
+      'sizes',
+      { s: undefined, m: undefined },
+      { type: 'String[]', input: 'multiSelect' },
+    );
+    const both = text('both', { conditions: answerIs('sizes', ['s', 'm']) });
+    const contains = (value: string) => answered('sizes', { operator: 'contains', value });
+    const each = text('each', { conditions: { all: [contains('s'), contains('m')] } });
+    const isNotFirst = { field: '$', operator: 'notEquals', path: '$$.sizes.0' };
+    const two = text('two', {
+      conditions: answered('sizes', { arrayOperator: 'any', condition: isNotFirst }),
+    });
+    expect(keysOf([sizes, both, each, two])).toEqual(['sizes', 'both', 'each', 'two']);
+  });
+});
+
 describe('what reaches the browser', () => {
+  const owner = { name: 'x', salary: 9 };
   test('is only the context value an answer is compared with', () => {
     const questions = [seats, text('why', { conditions: overCapacity })];
-    expect(build(questions, { capacity: 24, tier: 'pro' })).toMatchObject({
-      questions,
-      context: { 'tenant:Organization': { capacity: 24 } },
+    const form = build(questions, { capacity: 24, tier: 'pro' });
+    expect(form).toEqual({
+      questions: [
+        seats,
+        text('why', { conditions: answered('seats', { operator: 'greaterThan', value: 24 }) }),
+      ],
+      evaluationOrder: ['seats', 'why'],
     });
   });
 
   test('is nothing once the question that read it is left out', () => {
     const conditions = { all: [isTier('pro'), overCapacity] };
     const form = build([seats, text('why', { conditions })], { capacity: 24, tier: 'free' });
-    expect(form.context).toEqual({});
+    expect(form).toEqual({ questions: [seats], evaluationOrder: ['seats'] });
   });
 
   test('is the same value the server has', () => {
     const at = new Date('2026-01-01T10:00:00Z');
-    const conditions = answered('when', { dateOperator: 'after', path: 'tenant:Organization.at' });
+    const conditions = answered('when', { dateOperator: 'after', path: 'context:Organization.at' });
     const form = build([text('when', { type: 'DateTime' }), text('why', { conditions })], { at });
     expect(form).toEqual(JSON.parse(JSON.stringify(form)));
   });
 
   const picksRestricted = answered('tags', {
     arrayOperator: 'any',
-    condition: { field: '$', operator: 'in', path: '$$.tenant:Organization.restricted' },
+    condition: { field: '$', operator: 'in', path: '$$.context:Organization.restricted' },
   });
   const tags = text('tags', { type: 'String[]' });
 
   test('is a list, when each pick is compared with it', () => {
     const form = build([tags, text('why', { conditions: picksRestricted })], { restricted: ['x'] });
-    expect(form.context).toEqual({ 'tenant:Organization': { restricted: ['x'] } });
+    expect(form.questions[1]?.conditions).toEqual(
+      answered('tags', {
+        arrayOperator: 'any',
+        condition: { field: '$', operator: 'in', value: ['x'] },
+      }),
+    );
   });
 
-  const owner = { name: 'x', salary: 9 };
   const isPaidWell = {
-    field: '$$.tenant:Organization.owner.salary',
+    field: '$$.context:Organization.owner.salary',
     operator: 'greaterThan',
     value: 5,
   };
   const isX = { field: '$', operator: 'equals', value: 'x' };
+
+  test('is not what a list test reads by itself', () => {
+    const condition = { all: [isX, isPaidWell] };
+    const required = answered('tags', { arrayOperator: 'any', filter: isPaidWell, condition });
+    const [, why] = build([tags, text('why', { required })], { owner }).questions;
+    expect(why?.required).toEqual(
+      answered('tags', { arrayOperator: 'any', filter: true, condition: isX }),
+    );
+  });
+
   const refused: Record<string, [Condition, string]> = {
     'a whole record': [
-      answered('why', { operator: 'equals', path: 'tenant:Organization.owner' }),
+      answered('why', { operator: 'equals', path: 'context:Organization.owner' }),
+      'name a field of it',
+    ],
+    'a whole record on the left': [
+      answered('context:Organization.owner', { operator: 'equals', path: 'why' }),
       'name a field of it',
     ],
     'a list of the context': [
-      answered('tenant:Organization.owners', {
+      answered('context:Organization.owners', {
         arrayOperator: 'any',
         condition: { field: 'name', operator: 'equals', path: 'why' },
       }),
-      'by itself',
+      'is known and its rule reads what is not',
     ],
     'a total of the context': [
-      answered('tenant:Organization.owners', {
+      answered('context:Organization.owners', {
         aggregate: { mode: 'sum', field: 'salary' },
         operator: 'greaterThan',
         path: 'why',
       }),
-      'by itself',
-    ],
-    'what a list test reads by itself': [
-      answered('tags', { arrayOperator: 'any', condition: { all: [isX, isPaidWell] } }),
-      'by itself',
-    ],
-    'what the filter of a list reads by itself': [
-      answered('tags', { arrayOperator: 'any', filter: isPaidWell, condition: isX }),
-      'by itself',
+      'is known and its rule reads what is not',
     ],
   };
   for (const [name, [required, message]] of Object.entries(refused))
@@ -253,10 +451,4 @@ describe('what reaches the browser', () => {
       const questions = [text('why'), tags, text('b', { required })];
       expect(() => build(questions, { owner, owners: [owner] })).toThrow(message);
     });
-
-  test('comes from a context named by map:Model', () => {
-    expect(() => buildForm({ questions: [], context: { user: {} } })).toThrow(
-      'name the context by map:Model',
-    );
-  });
 });

@@ -8,7 +8,7 @@ export const answerIs = (key: string, value: unknown): Condition =>
   answered(key, { operator: 'equals', value });
 
 export const organizationIs = (field: string, value: unknown): Condition =>
-  answerIs(`tenant:Organization.${field}`, value);
+  answerIs(`context:Organization.${field}`, value);
 
 export const text = (key: string, rest: Partial<ComposedQuestion> = {}): ComposedQuestion => ({
   key,

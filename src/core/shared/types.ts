@@ -66,6 +66,4 @@ export type BuiltForm = {
   questions: readonly ComposedQuestion[];
   /** The order the questions are worked out in, which can differ from the one they show in. */
   evaluationOrder: readonly string[];
-  /** The context values that answers are compared with, and no others. */
-  context: Readonly<Record<string, unknown>>;
 };
