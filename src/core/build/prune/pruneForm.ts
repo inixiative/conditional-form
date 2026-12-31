@@ -3,6 +3,7 @@ import { set } from 'es-toolkit/compat';
 import type { BuiltForm, ComposedQuestion } from '../../shared/types';
 import { findKnownAnswer } from './findKnownAnswer';
 import { listKnown } from './listKnown';
+import { listKnownFor } from './listKnownFor';
 import { pruneQuestion } from './pruneQuestion';
 import { resolveByOptions } from './resolveByOptions';
 
@@ -24,7 +25,7 @@ export const pruneForm = (
   const known = listKnown(questions, { actor, context });
   const kept: ComposedQuestion[] = [];
   const resolveOnce = (condition: Condition): Condition =>
-    preResolve(resolveByOptions(condition, kept, { now }), known, { now });
+    preResolve(resolveByOptions(condition, kept, { now }), listKnownFor(condition, known), { now });
   // Twice, as a known value written in the first time can be one that no option has.
   const resolve = (condition: Condition): Condition => resolveOnce(resolveOnce(condition));
 

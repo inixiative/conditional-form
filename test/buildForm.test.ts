@@ -138,6 +138,33 @@ describe('buildForm', () => {
     expect(build(questions, { tier: 'pro' }).questions).toEqual([text('b', { default: 'x' })]);
   });
 
+  test('keeps a test of two answers while one is still to come, whatever is known of the other', () => {
+    const conditions = answered('from', { operator: 'notEquals', path: 'to' });
+    const shared = answered('tags', {
+      arrayOperator: 'any',
+      condition: { field: '$', operator: 'equals', path: '$$.to' },
+    });
+    const from: Record<string, ComposedQuestion> = {
+      'left out': text('from', { conditions: isTier('internal') }),
+      'a default': text('from', { default: 'x' }),
+      'the only option': choice('from', { x: undefined, y: isTier('internal') }),
+    };
+    const tags = text('tags', { type: 'String[]', default: ['x'] });
+    for (const question of Object.values(from)) {
+      const why = text('why', { conditions, required: shared });
+      expect(build([question, tags, text('to'), why], {}).questions).toContainEqual(why);
+      const known = [question, tags, text('to', { default: 'x' }), why];
+      expect(keysOf(known).includes('why')).toBe(question === from['left out']);
+    }
+  });
+
+  test('answers a test of two known answers in one group', () => {
+    const conditions = answered('fit.from', { operator: 'equals', path: 'fit.to' });
+    const [from, to] = ['fit.from', 'fit.to'].map((key) => text(key, { default: 'x' }));
+    const questions = [from, to, text('why', { conditions })] as ComposedQuestion[];
+    expect(build(questions, {}).questions[2]).toEqual(text('why'));
+  });
+
   const lapsed = answered('context:Organization.trialEndsOn', {
     dateOperator: 'before',
     value: '2026-01-01',
