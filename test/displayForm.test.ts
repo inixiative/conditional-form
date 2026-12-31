@@ -526,6 +526,7 @@ describe('random forms', () => {
                 ...pick([
                   { value: pick(['a', 'b']) },
                   { path: pick(['context:Organization.plan', 'actor:User.role']) },
+                  { path: `q${Math.floor(random() * reads)}` },
                   { bind: 'mine' },
                   { operator: pick(['in', 'notIn']), path: 'actor:User.picks' },
                 ]),
