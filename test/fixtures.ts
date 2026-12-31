@@ -39,3 +39,6 @@ export const choice = (
     })),
     ...rest,
   });
+
+/** What makes a choice take several picks. */
+export const several = { type: 'String[]', input: 'checkboxes' } as const;

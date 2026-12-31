@@ -55,11 +55,32 @@ before anyone types. For each question, `pruneQuestion` works out its conditions
 A condition reads three sources: the answers above, `actor:Model.field` and `context:Model.field`. A
 binding is not a fourth. It only fills in the value a test compares with.
 
+## How a form is displayed
+
+`displayForm` goes down the served form once. It runs in the browser on every change, and on the server
+at submit. `displayQuestion` works out one question against the answers above it:
+
+1. Its `conditions` don't hold: it is hidden and has no answer. What was entered stays in the draft.
+2. `resolveAnswer` finds the answer in the draft, or in the default. `resolveOptionAnswer` takes what was
+   picked of the options offered now. The only option left is the answer, and none left hides the
+   question. `resolveInputAnswer`, for a question without options, takes what was entered, if it is of
+   the right type.
+3. A question with a default is drawn only while `reask` holds, or when its default isn't offered now.
+   Until then the default is the answer, whatever the page sends. It also stands in for a pick that isn't
+   offered now, until the pick is offered again. What the person cleared or mistyped stays that way.
+4. An answer joins `data`, which the questions below read and which is what to send.
+
+`draft` and `data` have one shape: each answer sits where its key says. So what a page sends, or what
+was saved, is a draft as it is.
+
 ## Rules
 
 - **Use json-rules.** Never walk a condition by hand or work a test out here: `listFields`,
   `bindRule`, `preResolve` and `check` do it. What is missing goes into json-rules.
   To look at or change each test of a condition, use `mapTests`.
+- **`true` and `false` are conditions.** `conditions`, `required` and `reask` each take either, or a
+  rule. Never add a flag beside one, and never treat a rule that came out `false` as anything but
+  `false`: serving turns rules into booleans wherever it can.
 - **The browser gets questions only**: no actor, no context, no bindings.
 - **What the page sends is a draft.** The server makes the form again and works it out itself.
 - **One file, one concern, one named export.** Validators throw.

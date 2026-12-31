@@ -1,4 +1,4 @@
-import { isUnanswered } from './isUnanswered';
+import { isEmpty } from './isEmpty';
 import { pickOf } from './pickOf';
 import type { AnswerValue, ComposedQuestion, OptionPick } from './types';
 
@@ -8,7 +8,7 @@ export const findDefault = (
   options: readonly OptionPick[] | undefined,
 ): AnswerValue | undefined => {
   const value = question.default;
-  if (isUnanswered(value) || !options) return value;
+  if (isEmpty(value) || !options) return value;
   const picks = options.map(pickOf);
   const chosen = picks.filter((pick) => [value].flat().includes(pick));
   if (chosen.length < [value].flat().length) return undefined;

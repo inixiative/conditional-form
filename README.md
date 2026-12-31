@@ -33,7 +33,7 @@ const questions = composeForm(form);
 - **Every `id` is optional.** A composed question has its own `id`, and `formQuestionId` for its row on this form.
 - **`required`** is a condition too; `true` means always.
 - **`default`** is an answer the form fills in, so the question isn't shown.
-- **`reask`** shows the question even though it has a default. It is a condition too.
+- **`reask`** asks the question even though it has a default: `true` for always, or a condition. While it doesn't hold, the default is the answer.
 - **An empty column counts as absent**, and a column the library doesn't know stays behind.
 - **Load the options too.** Without them, a question reads as one that has none.
 
@@ -161,6 +161,44 @@ It needs no bindings, and `serveForm` runs it too. It refuses:
 - **Two questions with one key**, or a key inside another's.
 - **A condition on what is only around a question**: `configuration`, where the question is `configuration.rounds`.
 - **A question that is wrong by itself**: no label, a type or an input that doesn't exist, an option or a default of another type.
+
+## Display it
+
+```ts
+const { questions, data, issues, valid } = displayForm({ form: served, draft });
+```
+
+Call it on every change. **`draft`** is what was entered, hidden questions included. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`data`** is what to send. `pickOf(option)` is what goes in the draft when an option is picked.
+
+**`draft` and `data` have one shape**: each answer sits where its key says, so `configuration.rounds` is `{ configuration: { rounds: 5 } }`. What you saved can be the next draft as it is.
+
+| Case | Result |
+| --- | --- |
+| A question hides | Its answer stays in the draft and is not sent. It is back when the question is. |
+| One option left, pick one | Not drawn, and that option is sent (`status: 'automatic'`). |
+| A `default` | Not drawn, and the default is sent, whatever the page sends (`status: 'automatic'`). |
+| A `default` while its `reask` holds | Drawn, filled in with the default, and what is entered is sent. Sent as `null` if it was cleared. |
+| A `default` that isn't offered now | Not used: the question is asked. |
+| No options left | Hidden, and nothing is sent. |
+| One option left, pick several | Shown: ticking it is still a yes or no. |
+| A pick that is no longer offered | The default is the answer, or nothing without one. The pick returns if the option does. |
+| `Boolean` | When required, it must be true. |
+| A range with one end, or the wrong way round | Not sent, and reported as `invalidRange`. |
+| A test that an answer breaks, such as one of a date that reads text | That test fails. The rest of the condition still counts. |
+
+**On submit**, the server does the same two steps again. What the page sent is only a draft.
+
+```ts
+const { data, valid } = displayForm({ form: serveForm({ form, actor, context }), draft: submitted });
+```
+
+### Writing conditions
+
+- **To check a value against a range someone entered**: `{ field: 'seats', operator: 'between', path: 'players' }`.
+- **To check an answer against a list of the context**: `{ field: 'country', operator: 'in', path: 'context:Organization.countries' }`.
+- **Compare a `DateTime` with `dateOperator`**, never `operator`: the same moment can be written with different offsets.
+- **A relative date** such as `{ ago: { days: 3 } }` reads the current time, or `now`.
+- **An unanswered question is not equal to any value**, so `notEquals` is true for it. Two unanswered questions are equal to each other: add an `exists` test when you compare one with another.
 
 ## Types and inputs
 

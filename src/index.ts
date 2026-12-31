@@ -5,8 +5,16 @@ export type {
   ConditionalFormModels,
 } from './core/compose/engineGlobals';
 export type { Option, Question } from './core/compose/types';
+export { type DisplayFormOptions, displayForm } from './core/display/displayForm';
+export type {
+  DisplayedForm,
+  DisplayedOption,
+  DisplayedQuestion,
+  IssueCode,
+} from './core/display/types';
 export { type ServeFormOptions, serveForm } from './core/serve/serveForm';
 export { INPUTS, type Input } from './core/shared/inputs';
+export { pickOf } from './core/shared/pickOf';
 export type {
   AnswerValue,
   ComposedOption,
