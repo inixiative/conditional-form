@@ -141,7 +141,7 @@ What those decide is worked out on the server, and only questions are sent. So o
 ```
 
 - **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does the text of a removed write-in. What only a mix of answers to several questions rules out can stay in the form, and never shows.
-- **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it.
+- **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it. So is a test with theirs on the left and an answer on the right: put the answer in `field`.
 - **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
 - **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
 - **A default that isn't asked again, or the only option left, is an answer already**, so what it rules out is left out too. The answer itself does reach the browser.
