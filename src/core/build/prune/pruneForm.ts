@@ -26,7 +26,7 @@ export const pruneForm = (
   const kept: ComposedQuestion[] = [];
   const resolveOnce = (condition: Condition): Condition =>
     preResolve(resolveByOptions(condition, kept, { now }), listKnownFor(condition, known), { now });
-  // Twice, as a known value written in the first time can be one that no option has.
+  // Twice, as a value written in the first time can decide the test it is in.
   const resolve = (condition: Condition): Condition => resolveOnce(resolveOnce(condition));
 
   for (const each of questions) {
