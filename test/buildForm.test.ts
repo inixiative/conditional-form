@@ -59,6 +59,12 @@ describe('buildForm', () => {
     ).toEqual(['b']);
   });
 
+  test('counts what is inside a question it does not ask as unanswered too', () => {
+    const exists = (key: string) => answered(key, { operator: 'exists' });
+    const conditions = { any: [exists('days.0'), exists('days'), exists('fit.size')] };
+    expect(keysOf([text('fit.color'), text('why', { conditions })])).toEqual(['fit.color']);
+  });
+
   test('waits for an answer that a condition reads into, or reads the object around', () => {
     const rules = answered('rules', { operator: 'exists' });
     const start = answered('days.0', { dateOperator: 'after', value: '2026-01-01' });
@@ -174,7 +180,8 @@ describe('a default', () => {
       text('fit.b'),
       text('c', { conditions: both }),
     ];
-    expect(build(questions, {}).questions).toEqual(questions);
+    const [, , c] = build(questions, {}).questions;
+    expect(c?.conditions).toBe(true);
   });
 });
 
@@ -213,6 +220,16 @@ describe('the actor and the context', () => {
     expect(inRegion('CA')).toEqual([employees, text('plan', { conditions: over(50) })]);
     expect(inRegion('NY')).toEqual([employees, text('plan', { conditions: over(100) })]);
     expect(inRegion('NV')).toEqual([employees]);
+  });
+
+  test('are worked out when a field of theirs is missing', () => {
+    const record = Object.freeze({ id: 'u1', team: Object.freeze({}) });
+    const isLead = answerIs('actor:User.team.role', 'lead');
+    const form = buildForm({
+      questions: [text('a', { conditions: isLead }), text('b', { required: isLead })],
+      actor: { model: 'User', record },
+    });
+    expect(form.questions).toEqual([text('b')]);
   });
 
   test('read as check() reads them when they are missing', () => {
@@ -433,11 +450,11 @@ describe('what reaches the browser', () => {
   const refused: Record<string, [Condition, string]> = {
     'a whole record': [
       answered('why', { operator: 'equals', path: 'context:Organization.owner' }),
-      'name a field of it',
+      'compare with a field of it',
     ],
     'a whole record on the left': [
       answered('context:Organization.owner', { operator: 'equals', path: 'why' }),
-      'name a field of it',
+      "write the test with 'why' as its field",
     ],
     'a list of the context': [
       answered('context:Organization.owners', {

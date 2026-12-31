@@ -1,10 +1,8 @@
-import { type Condition, listFields, pathSegments } from '@inixiative/json-rules';
+import { type Condition, listFields } from '@inixiative/json-rules';
+import { isReadBy } from './isReadBy';
 
-/** The questions whose answers a condition reads: `configuration.rounds` for a path to it, into it
- *  or to the `configuration` around it. */
+/** The questions whose answers a condition reads. */
 export const listAnswersRead = (condition: Condition, keys: Iterable<string>): string[] => {
-  const paths = listFields(condition).map((path) => `${pathSegments(path).join('.')}.`);
-  return [...keys].filter((key) =>
-    paths.some((path) => path.startsWith(`${key}.`) || `${key}.`.startsWith(path)),
-  );
+  const paths = listFields(condition);
+  return [...keys].filter((key) => paths.some((path) => isReadBy(key, path)));
 };

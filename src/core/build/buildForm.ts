@@ -1,10 +1,11 @@
-import { type CheckOptions, type Condition, reflectCondition } from '@inixiative/json-rules';
+import { type CheckOptions, type Condition, listFields, preResolve } from '@inixiative/json-rules';
 import { answersToRecord } from '../shared/answersToRecord';
 import type { Answers, BuiltForm, ComposedQuestion } from '../shared/types';
 import { findSettledAnswer } from './findSettledAnswer';
+import { isReadBy } from './isReadBy';
 import { keepQuestion } from './keepQuestion';
+import { nullWhereMissing } from './nullWhereMissing';
 import { orderQuestions } from './orderQuestions';
-import { refuseWholeRecords } from './refuseWholeRecords';
 import { rowWithActorAndContext } from './rowWithActorAndContext';
 import { settleByOptions } from './settleByOptions';
 import { validateBindings } from './validateBindings';
@@ -43,10 +44,12 @@ export const buildForm = ({
     ...given,
   });
   const apply = (condition: Condition): Condition => {
-    refuseWholeRecords(condition, given);
     const settled = settleByOptions(condition, unanswered, rowWith, checkOptions);
-    const unknown = [...unanswered.keys()];
-    const left = reflectCondition(settled, rowWith({}), { ...checkOptions, unknown });
+    // What no question can still answer is known to be empty.
+    const closed = listFields(settled).filter(
+      (path) => ![...unanswered.keys()].some((key) => isReadBy(key, path)),
+    );
+    const left = preResolve(settled, nullWhereMissing(rowWith({}), closed), checkOptions);
     // As the browser will have it, so the server works the same form out.
     return JSON.parse(JSON.stringify(left));
   };
