@@ -42,17 +42,12 @@ and validate stand by themselves, as building and saving need them without the r
 | Validate | `validate/` | Every check on the form. Also called when a form is saved, before there are bindings. |
 | Prune | `serve/prune/` | Leaves out what this person can't get to, and writes in what is known. |
 
-Prune first turns each test of a picked row into one of the pick (`resolvePicks`):
-`context:Template.isPro` becomes `templateId in ['t1']`. A question's `model` says whose rows its
-options are, and an option and its row have the same `id`. It tries each option, so the test can't wait
-for another answer, and `validatePicks` refuses one that does. No row reaches the browser.
-
-Prune then settles what it can of each condition, and leaves the rest for the browser. Take "the
+Prune settles what it can of each condition, and leaves the rest for the browser. Take "the
 account is in California, and size is over 50". The server knows the region and not the size, so for
 someone in California the browser gets "size is over 50", and for anyone else the question is left out.
 
-What is **given** is the actor and the context. What is **known** is that and the answers that are
-certain before anyone types:
+What is **known** (`getKnown`) is the actor, the context, and the answers that are certain before anyone
+types (`findKnownAnswer`):
 
 - **The only option left** is the answer.
 - **A default that is never asked again** is the answer.
@@ -65,15 +60,17 @@ as a certain answer can settle the questions below it.
 **Earlier answers are not known**, as the person can still change them. `serveForm` never gets them. They
 are the `draft` of `displayForm`, which works the form out again on every change.
 
-Prune settles a condition in three steps:
+Prune settles a condition in four steps:
 
-1. **`resolveKnown`** settles the tests of what is known. It reads the condition as a whole, so a test
+1. **`resolveByModel`** turns a test of the row that answers a question into one of the answer:
+   `context:Template.isPro` becomes `templateId in ['t1']`. A question's `model` says whose rows its
+   options are, and an option and its row have the same `id`. It tries each option, so the test can't
+   wait for another answer, and `validateModels` refuses one that does. No row reaches the browser.
+2. **`resolveKnown`** settles the tests of what is known. It reads the condition as a whole, so a test
    behind an `if` that doesn't hold is never run. A test of two answers stays while one is still to come.
-2. **`resolveByOptions`** settles a test that comes out the same whichever option is left to pick. So a
+3. **`resolveByOptions`** settles a test that comes out the same whichever option is left to pick. So a
    question that waits for a removed option goes too, and a rule that lists it no longer names it.
-3. `preResolve` with nothing more known puts together what is left.
-
-`getGiven` and `getKnown` make the two records, and `findKnownAnswer` finds a question's certain answer.
+4. `preResolve` with nothing more known puts together what is left.
 
 A condition reads three sources: the answers above, `actor:Model.field` and `context:Model.field`. A
 binding is not a fourth. It only fills in the value a test compares with.

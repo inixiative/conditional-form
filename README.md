@@ -204,7 +204,7 @@ It needs no bindings, and `serveForm` runs it too. It refuses:
 const { questions, data, issues, valid } = displayForm({ form: served, draft });
 ```
 
-Call it on every change. **`draft`** is what was entered, hidden questions included. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`data`** is what to send. `pickOf(option)` is what goes in the draft when an option is picked.
+Call it on every change. **`draft`** is what was entered, hidden questions included. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`data`** is what to send. `answerOf(option)` is what goes in the draft when an option is picked.
 
 **`draft` and `data` have one shape**: each answer sits where its key says, so `configuration.rounds` is `{ configuration: { rounds: 5 } }`. What you saved can be the next draft as it is.
 

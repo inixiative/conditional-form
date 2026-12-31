@@ -13,8 +13,8 @@ export type {
   IssueCode,
 } from './core/display/types';
 export { type ServeFormOptions, serveForm } from './core/serve/serveForm';
+export { answerOf } from './core/shared/answerOf';
 export { INPUTS, type Input } from './core/shared/inputs';
-export { pickOf } from './core/shared/pickOf';
 export type {
   AnswerValue,
   ComposedOption,

@@ -1,15 +1,14 @@
 import { type Condition, endpointKey, listFields } from '@inixiative/json-rules';
 import { invariant } from 'es-toolkit';
-import { findPicker } from '../shared/findPicker';
 import { isWithin } from '../shared/isWithin';
 import { listConditions } from '../shared/listConditions';
 import { mapTests } from '../shared/mapTests';
-import { readsPicked } from '../shared/readsPicked';
+import { readsModel } from '../shared/readsModel';
 import type { ComposedQuestion } from '../shared/types';
 
-/** A test of a picked row is worked out for each option before the form is sent, so it can wait for
- *  no other answer. */
-export const validatePicks = (questions: readonly ComposedQuestion[]): void => {
+/** A test of the row that answers a question is worked out for each option before the form is sent, so
+ *  it can wait for no other answer. */
+export const validateModels = (questions: readonly ComposedQuestion[]): void => {
   questions.forEach(({ key, model, options }, index) => {
     if (model === undefined) return;
     invariant(model && typeof model === 'string', `the model of ${key} must be a name`);
@@ -20,13 +19,13 @@ export const validatePicks = (questions: readonly ComposedQuestion[]): void => {
 
   for (const question of questions) {
     const validateTest = (test: Condition): Condition => {
-      const picker = findPicker(test, questions);
-      if (!picker) return test;
-      const { key, model = '', type } = picker;
-      const other = questions.find((each) =>
-        listFields(test).some(
-          (path) => isWithin(path, each.key) || (each !== picker && readsPicked(path, each)),
-        ),
+      const source = questions.find((each) => readsModel(test, each));
+      if (!source) return test;
+      const { key, model = '', type } = source;
+      const other = questions.find(
+        (each) =>
+          (each !== source && readsModel(test, each)) ||
+          listFields(test).some((path) => isWithin(path, each.key)),
       );
       invariant(
         !other,

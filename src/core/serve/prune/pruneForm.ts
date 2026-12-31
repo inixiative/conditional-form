@@ -1,14 +1,14 @@
 import { type Condition, preResolve } from '@inixiative/json-rules';
+import { omit } from 'es-toolkit';
 import { set } from 'es-toolkit/compat';
 import { mapTests } from '../../shared/mapTests';
 import type { ComposedQuestion, ServedForm } from '../../shared/types';
 import { findKnownAnswer } from './findKnownAnswer';
-import { getGiven } from './getGiven';
 import { getKnown } from './getKnown';
 import { pruneQuestion } from './pruneQuestion';
+import { resolveByModel } from './resolveByModel';
 import { resolveByOptions } from './resolveByOptions';
 import { resolveKnown } from './resolveKnown';
-import { resolvePicks } from './resolvePicks';
 
 type Row = Readonly<Record<string, unknown>>;
 
@@ -25,24 +25,23 @@ export type PruneFormOptions = {
 /** Leaves out what this person can't get to, and writes what is known into the conditions that stay.
  *  A question reads only the ones above it, so once from the top is enough. */
 export const pruneForm = (
-  composed: readonly ComposedQuestion[],
+  questions: readonly ComposedQuestion[],
   { actor, context, now = new Date() }: PruneFormOptions,
 ): ServedForm => {
-  const given = getGiven({ actor, context });
-  const questions = resolvePicks(composed, given, { now });
-  const known = getKnown(questions, given);
+  const known = getKnown(questions, { actor, context });
   const kept: ComposedQuestion[] = [];
   const resolve = (condition: Condition): Condition => {
-    const resolved = mapTests(resolveKnown(condition, known, { now }), (test) =>
+    const byModel = mapTests(condition, (test) => resolveByModel(test, questions, known, { now }));
+    const byOptions = mapTests(resolveKnown(byModel, known, { now }), (test) =>
       resolveByOptions(test, kept, { now }),
     );
     // With nothing more known, this puts together what is left.
-    return preResolve(resolved, {}, { now });
+    return preResolve(byOptions, {}, { now });
   };
 
   for (const each of questions) {
     const question = pruneQuestion(each, resolve);
-    if (question) kept.push(question);
+    if (question) kept.push(omit(question, ['model']));
     const answer = question ? findKnownAnswer(question) : null;
     if (answer !== undefined) set(known, each.key.split('.'), answer);
   }

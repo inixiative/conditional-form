@@ -1,6 +1,6 @@
 import { invariant } from 'es-toolkit';
+import { answerOf } from '../shared/answerOf';
 import { isOptionValue } from '../shared/isOptionValue';
-import { pickOf } from '../shared/pickOf';
 import type { ComposedQuestion } from '../shared/types';
 import { composeQuestion } from './composeQuestion';
 import type { Option, Question } from './types';
@@ -22,8 +22,8 @@ export const composeWriteIn = ({ key, type, label, options }: Question): Compose
       input: 'text',
       label: isOnlyOne ? first.label : label,
       conditions: isList
-        ? { field: key, operator: 'contains', value: pickOf(first) }
-        : { field: key, operator: 'in', value: writeIns.map(pickOf) },
+        ? { field: key, operator: 'contains', value: answerOf(first) }
+        : { field: key, operator: 'in', value: writeIns.map(answerOf) },
       required: true,
     }),
   ];

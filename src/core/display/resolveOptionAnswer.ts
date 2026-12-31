@@ -1,4 +1,4 @@
-import { pickOf } from '../shared/pickOf';
+import { answerOf } from '../shared/answerOf';
 import type { ComposedQuestion } from '../shared/types';
 import type { DisplayedOption, ResolvedAnswer } from './types';
 
@@ -8,7 +8,7 @@ export const resolveOptionAnswer = (
   options: readonly DisplayedOption[],
   draft: unknown,
 ): ResolvedAnswer => {
-  const picks = options.map(pickOf);
+  const picks = options.map(answerOf);
   if (picks.length === 0) return { status: 'hidden', value: undefined, options };
   if (type.endsWith('[]')) {
     const picked = new Set<unknown>(Array.isArray(draft) ? draft : []);

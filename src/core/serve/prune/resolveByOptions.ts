@@ -1,6 +1,6 @@
 import { type CheckOptions, type Condition, check, listFields } from '@inixiative/json-rules';
 import { attempt, intersection, uniq } from 'es-toolkit';
-import { pickOf } from '../../shared/pickOf';
+import { answerOf } from '../../shared/answerOf';
 import type { ComposedQuestion } from '../../shared/types';
 import { answersToRecord } from './answersToRecord';
 
@@ -17,7 +17,7 @@ export const resolveByOptions = (
   const isList = type?.endsWith('[]');
   // Of a list, only these ask each pick by itself.
   if (isList && !['contains', 'notContains'].includes(String(node.operator))) return test;
-  const answers = options.map(pickOf).map((pick) => (isList ? [pick] : pick));
+  const answers = options.map(answerOf).map((pick) => (isList ? [pick] : pick));
   // A pick that breaks the test fails it, as it does in the browser.
   const results = [undefined, ...answers].map(
     (answer) =>
