@@ -1,6 +1,6 @@
 import { readOwnPath } from '@inixiative/json-rules';
 import { set } from 'es-toolkit/compat';
-import { isUnanswered } from '../shared/isUnanswered';
+import { isEmpty } from '../shared/isEmpty';
 import type { ServedForm } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
 import { holdsFor } from './holdsFor';
@@ -30,8 +30,8 @@ export const displayForm = ({
     const displayed = displayQuestion(question, readOwnPath(draft, key), holds);
     const { status, value } = displayed;
     // Left out, the server would fill a default in again.
-    const isCleared = status === 'shown' && !isUnanswered(question.default);
-    if (!isUnanswered(value)) set(data, key.split('.'), value);
+    const isCleared = status === 'shown' && !isEmpty(question.default);
+    if (!isEmpty(value)) set(data, key.split('.'), value);
     else if (isCleared) set(data, key.split('.'), null);
     return displayed;
   });
