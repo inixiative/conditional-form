@@ -32,6 +32,8 @@ before anyone types. For each question, `pruneQuestion` works out its conditions
   question that waits for a removed option goes too.
 - **`findKnownAnswer`** finds an answer that is certain: a default that is never asked again, or the
   only option left. It joins what is known, for the questions below.
+- **`listKnownFor`** holds an answer back from a test that compares it with another answer. The other
+  may still be to come, and then the browser, which has both, decides.
 
 A condition reads three sources: the answers above, `actor:Model.field` and `context:Model.field`. A
 binding is not a fourth. It only fills in the value a test compares with.
