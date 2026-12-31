@@ -169,14 +169,56 @@ describe('serveForm', () => {
     expect(keysOf([...questions, text('why', { conditions: known })])).toEqual(['a', 'b', 'c']);
   });
 
+  test('settles one of two answers whose keys start alike', () => {
+    const conditions = answered('size.width', { operator: 'greaterThan', path: 'size.height' });
+    const height = text('size.height', { type: 'Int', input: 'number', default: 10 });
+    const width = text('size.width', { type: 'Int', input: 'number' });
+    const [, , why] = serve([height, width, text('why', { conditions })], {}).questions;
+    expect(why?.conditions).toEqual(answered('size.width', { operator: 'greaterThan', value: 10 }));
+  });
+
+  test('sends no rule about a part that the actor or the context does not have', () => {
+    const conditions = {
+      any: [
+        answered('context:Organization.plan', { operator: 'notExists' }),
+        organizationIs('plan.name', 'pro'),
+        answered('name', { operator: 'exists' }),
+      ],
+    };
+    const form = serve([text('name'), text('why', { conditions })], { plan: { seats: 5 } });
+    expect(form.questions[1]?.conditions).toEqual(answered('name', { operator: 'exists' }));
+  });
+
   const lapsed = answered('context:Organization.trialEndsOn', {
     dateOperator: 'before',
     value: '2026-01-01',
   });
   const noTrial = organizationIs('trialEndsOn', '');
+  const ended = text('ended', { default: 'soon' });
+  const hasEnded = answered('ended', { dateOperator: 'before', value: '2026-01-01' });
+  const isLastDay = answered('ended', {
+    dateOperator: 'on',
+    path: 'context:Organization.trialEndsOn',
+  });
+  const isTheirName = answered('context:Organization.trialEndsOn', {
+    operator: 'equals',
+    path: 'name',
+  });
   const guarded: Record<string, [ComposedQuestion, string[]]> = {
     'an untaken branch': [
       text('b', { conditions: { if: noTrial, then: true, else: lapsed } }),
+      ['b'],
+    ],
+    'an untaken branch that reads an answer': [
+      text('b', { conditions: { if: noTrial, then: true, else: hasEnded } }),
+      ['b'],
+    ],
+    'an untaken branch that compares one with the context': [
+      text('b', { conditions: { if: noTrial, then: true, else: isLastDay } }),
+      ['b'],
+    ],
+    'an untaken branch that compares the context with one': [
+      text('b', { conditions: { if: noTrial, then: true, else: isTheirName } }),
       ['b'],
     ],
     'an arm after a true one': [text('b', { conditions: { any: [noTrial, lapsed] } }), ['b']],
@@ -190,7 +232,11 @@ describe('serveForm', () => {
   };
   for (const [name, [question, kept]] of Object.entries(guarded))
     test(`does not run a test the form guards: ${name}`, () => {
-      expect(keysOf([question], { trialEndsOn: '' })).toEqual(kept);
+      expect(keysOf([ended, text('name'), question], { trialEndsOn: '' })).toEqual([
+        'ended',
+        'name',
+        ...kept,
+      ]);
     });
 });
 
@@ -360,7 +406,21 @@ describe('an option this person cannot have', () => {
     const isSales = answerIs('department', 'sales');
     const conditions = { any: [isLegal, isSales] };
     const [, why] = serve([department, text('why', { conditions })], { tier: 'pro' }).questions;
-    expect(why?.conditions).toEqual(isSales);
+    expect(why?.conditions).toEqual(answered('department', { operator: 'in', value: ['sales'] }));
+  });
+
+  test('is not named by a rule that lists it', () => {
+    for (const operator of ['in', 'notIn']) {
+      const conditions = answered('department', { operator, value: ['legal', 'sales'] });
+      const [, why] = serve([department, text('why', { conditions })], { tier: 'pro' }).questions;
+      expect(why?.conditions).toEqual(answered('department', { operator, value: ['sales'] }));
+    }
+  });
+
+  test('does not break a rule about the date it stands for', () => {
+    const when = choice('when', { '2026-05-01': undefined, later: undefined });
+    const conditions = answered('when', { dateOperator: 'before', value: '2026-06-01' });
+    expect(keysOf([when, text('why', { conditions })])).toEqual(['when', 'why']);
   });
 
   test('takes the text of a write-in along', () => {

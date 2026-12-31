@@ -47,15 +47,21 @@ Prune first turns each test of a picked row into one of the pick (`resolvePicks`
 options are, and an option and its row have the same `id`. It tries each option, so the test can't wait
 for another answer, and `validatePicks` refuses one that does. No row reaches the browser.
 
-Prune keeps a record of what is **known**: the actor, the context, and each answer that is certain
-before anyone types. For each question, `pruneQuestion` works out its conditions against that record.
+Prune then settles what it can of each condition, and leaves the rest for the browser. Take "the
+account is in California, and size is over 50". The server knows the region and not the size, so for
+someone in California the browser gets "size is over 50", and for anyone else the question is left out.
 
-- **`resolveByOptions`** answers a test that comes out the same whichever option is left to pick. So a
-  question that waits for a removed option goes too.
-- **`findKnownAnswer`** finds an answer that is certain: a default that is never asked again, or the
-  only option left. It joins what is known, for the questions below.
-- **`listKnownFor`** holds an answer back from a test that compares it with another answer. The other
-  may still be to come, and then the browser, which has both, decides.
+It does that in three steps, for every condition of a question:
+
+1. **`resolveKnown`** settles the tests of what is **known** (`getKnown`): the actor, the context, and
+   each answer that is certain before anyone types. It reads the condition as a whole, so a test behind
+   an `if` that doesn't hold is never run. A test of two answers stays while one is still to come.
+2. **`resolveByOptions`** settles a test that comes out the same whichever option is left to pick. So a
+   question that waits for a removed option goes too, and a rule that lists it no longer names it.
+3. `preResolve` with nothing more known puts together what is left.
+
+`findKnownAnswer` finds an answer that is certain: a default that is never asked again, or the only
+option left. It joins what is known, for the questions below.
 
 A condition reads three sources: the answers above, `actor:Model.field` and `context:Model.field`. A
 binding is not a fourth. It only fills in the value a test compares with.

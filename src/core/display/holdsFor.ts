@@ -9,4 +9,7 @@ export const holdsFor = (
   record: Readonly<Record<string, unknown>>,
   options: CheckOptions,
 ): boolean =>
-  mapTests(condition, (test) => attempt(() => check(test, record, options))[1] === true) === true;
+  check(
+    mapTests(condition, (test) => attempt(() => check(test, record, options))[1] === true),
+    {},
+  ) === true;

@@ -5,7 +5,7 @@ import {
   check,
   endpointKey,
 } from '@inixiative/json-rules';
-import { keyBy } from 'es-toolkit';
+import { attempt, keyBy } from 'es-toolkit';
 import { pickOf } from '../../shared/pickOf';
 import type { ComposedQuestion } from '../../shared/types';
 
@@ -22,7 +22,7 @@ export const resolvePicked = (
   const rowsById = keyBy(rows, ({ id }) => String(id));
   const picks = options.map(pickOf);
   const holds = (condition: Condition, picked: unknown) =>
-    check(condition, { ...given, [field]: picked }, checkOptions) === true;
+    attempt(() => check(condition, { ...given, [field]: picked }, checkOptions))[1] === true;
 
   if (type.endsWith('[]')) {
     const resolveEach = (condition: Condition): Condition => {

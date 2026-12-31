@@ -1,13 +1,13 @@
 import { type Condition, preResolve } from '@inixiative/json-rules';
-import { isEqual } from 'es-toolkit';
 import { set } from 'es-toolkit/compat';
+import { mapTests } from '../../shared/mapTests';
 import type { ComposedQuestion, ServedForm } from '../../shared/types';
 import { findKnownAnswer } from './findKnownAnswer';
-import { listGiven } from './listGiven';
-import { listKnown } from './listKnown';
-import { listKnownFor } from './listKnownFor';
+import { getGiven } from './getGiven';
+import { getKnown } from './getKnown';
 import { pruneQuestion } from './pruneQuestion';
 import { resolveByOptions } from './resolveByOptions';
+import { resolveKnown } from './resolveKnown';
 import { resolvePicks } from './resolvePicks';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -28,16 +28,16 @@ export const pruneForm = (
   composed: readonly ComposedQuestion[],
   { actor, context, now = new Date() }: PruneFormOptions,
 ): ServedForm => {
-  const given = listGiven({ actor, context });
+  const given = getGiven({ actor, context });
   const questions = resolvePicks(composed, given, { now });
-  const known = listKnown(questions, given);
+  const known = getKnown(questions, given);
   const kept: ComposedQuestion[] = [];
-  const resolveOnce = (condition: Condition): Condition =>
-    preResolve(resolveByOptions(condition, kept, { now }), listKnownFor(condition, known), { now });
-  // Until nothing changes, as a value written in can decide the test it is in.
   const resolve = (condition: Condition): Condition => {
-    const resolved = resolveOnce(condition);
-    return isEqual(resolved, condition) ? resolved : resolve(resolved);
+    const resolved = mapTests(resolveKnown(condition, known, { now }), (test) =>
+      resolveByOptions(test, kept, { now }),
+    );
+    // With nothing more known, this puts together what is left.
+    return preResolve(resolved, {}, { now });
   };
 
   for (const each of questions) {

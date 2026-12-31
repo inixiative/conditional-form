@@ -68,6 +68,21 @@ describe('a rule about the row that was picked', () => {
     expect(served(picked('seats', { operator: 'notEquals', value: 100 }))).toBe(true);
   });
 
+  test('fails for a row whose date can not be read, and only for that one', () => {
+    const isOld = picked('madeOn', { dateOperator: 'before', value: '2026-06-01' });
+    const rows = [
+      { id: 't1', madeOn: 'soon' },
+      { id: 't2', madeOn: '2026-05-01' },
+    ];
+    const form = serveForm({
+      questions: [template, text('why', { conditions: isOld })],
+      context: { Template: rows },
+    });
+    expect(form.questions[1]?.conditions).toEqual(
+      answered('templateId', { operator: 'in', value: ['t2'] }),
+    );
+  });
+
   test('counts an option without a row, such as a write-in, as one with nothing in it', () => {
     const [source, writeIn, why] = composeFreeForm([
       {
