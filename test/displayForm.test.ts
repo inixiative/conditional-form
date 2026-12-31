@@ -293,14 +293,33 @@ describe('displayForm', () => {
 
     test('is filled in when the question is asked again, and can be changed', () => {
       const draft = { tall: true, unsure: true };
-      expect(questionIn(display(questions, draft), 'size')).toMatchObject({
+      const size = (form: DisplayedForm) => questionIn(form, 'size');
+      expect(size(display(questions, draft))).toMatchObject({ status: 'shown', value: 'l' });
+      const changed = display(questions, { ...draft, size: 's' });
+      expect(size(changed)).toMatchObject({ status: 'shown', value: 's' });
+      const sure = display(questions, { ...draft, unsure: false, size: 's' });
+      expect(size(sure)).toMatchObject({ status: 'automatic', value: 's' });
+      const cleared = display(questions, { ...draft, unsure: false, size: null });
+      expect(size(cleared)).toMatchObject({ status: 'shown', issue: 'required' });
+      const broken = [text('a', { type: 'Int', default: 1, reask: answerIs('b', 'x') }), text('b')];
+      expect(questionIn(display(broken, { a: 'junk' }), 'a')).toMatchObject({
         status: 'shown',
-        value: 'l',
+        issue: 'invalidType',
       });
-      expect(display(questions, { ...draft, size: 's' }).answers).toMatchObject({ size: 's' });
-      expect(display(questions, { ...draft, unsure: false, size: 's' }).answers).toMatchObject({
-        size: 'l',
+    });
+
+    test('does not hide a checkbox that was sent something else', () => {
+      const questions = [checkbox('a', { default: true, reask: answerIs('b', 'x') }), text('b')];
+      expect(questionIn(display(questions, { a: 'junk' }), 'a')).toMatchObject({
+        status: 'shown',
+        issue: 'invalidType',
       });
+    });
+
+    test('is asked again for an answer that comes later', () => {
+      const questions = [text('a', { default: 'x', reask: answerIs('b', 'no') }), text('b')];
+      expect(questionIn(display(questions, { b: 'yes' }), 'a').status).toBe('automatic');
+      expect(questionIn(display(questions, { b: 'no' }), 'a').status).toBe('shown');
     });
 
     test('stays cleared on the server', () => {
@@ -404,6 +423,15 @@ describe('displayForm', () => {
     expect(displayForm({ form, draft, now }).answers).toEqual({ day: '2020-01-01' });
   });
 
+  test('reads the picks of a list one by one', () => {
+    const isB = { field: '$', operator: 'equals', value: 'b' };
+    const conditions = answered('picks', { arrayOperator: 'any', condition: isB });
+    const picks = choice('picks', { a: undefined, b: undefined }, several);
+    const questions = [picks, text('why', { conditions })];
+    expect(questionIn(display(questions, { picks: ['a', 'b'] }), 'why').status).toBe('shown');
+    expect(questionIn(display(questions, { picks: ['a'] }), 'why').status).toBe('hidden');
+  });
+
   test('puts an answer where its key says, for conditions and for the record', () => {
     const questions = [
       text('note', { conditions: answerIs('configuration.rounds', 5) }),
@@ -435,49 +463,51 @@ const seeded = (seed: number) => () => {
   return seed / 4294967296;
 };
 
-/** The rules written out again, plainly, for questions that only read earlier ones. */
+/** The rules written out again, plainly, for questions whose conditions only read earlier ones. */
 const expected = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
   given: Record<string, unknown>,
   bindings: BuildFormOptions['bindings'],
+  locked: string[],
 ) => {
   const answers: Record<string, unknown> = {};
-  const holds = (condition?: Condition) =>
-    condition === undefined ||
+  const holds = (condition: Condition) =>
     check(condition, { ...given, ...omitBy(answers, isNull) }, { bindings }) === true;
-  const shown: ComposedQuestion[] = [];
+  const asked: { question: ComposedQuestion; usesDefault: boolean }[] = [];
   for (const question of questions) {
     const { key, type } = question;
     if (!holds(question.conditions)) continue;
+    const offered = question.options?.filter((o) => holds(o.conditions)).map((o) => o.id);
+    if (offered?.length === 0) continue;
     const hasDefault = question.default !== undefined;
-    const allowed = question.options?.filter((o) => holds(o.conditions)).map((o) => o.id);
-    const isOffered = [question.default]
-      .flat()
-      .every((id) => allowed?.includes(id as string) ?? true);
-    if (hasDefault && isOffered && !holds(question.reask)) {
-      answers[key] = question.default;
-      continue;
-    }
-    const entered = key in draft ? draft[key] : question.default;
+    const isOffered = [question.default].flat().every((id) => offered?.includes(id as string) ?? 1);
+    const usesDefault = hasDefault && isOffered;
+    const isEntered = key in draft && !(usesDefault && locked.includes(key));
+    const entered = isEntered ? draft[key] : usesDefault ? question.default : undefined;
     let value: unknown = type === 'Boolean' ? entered === true : (entered ?? undefined);
-    if (question.options) {
-      const offered = question.options.filter((o) => holds(o.conditions)).map((o) => o.id);
-      if (offered.length === 0) continue;
-      if (type === 'String[]')
-        value = offered.filter((id) => ((entered ?? []) as unknown[]).includes(id));
-      else if (offered.length === 1) value = offered[0];
-      else if (!offered.includes(value as string)) value = undefined;
-      if (type === 'String[]' || offered.length > 1) shown.push(question);
-    } else shown.push(question);
+    if (offered && type === 'String[]')
+      value = offered.filter((id) => ((entered ?? []) as unknown[]).includes(id));
+    else if (offered?.length === 1) value = offered[0];
+    else if (offered && !offered.includes(value as string)) value = undefined;
+    if (type === 'String[]' || offered?.length !== 1) asked.push({ question, usesDefault });
     if (value !== undefined && !(Array.isArray(value) && value.length === 0)) answers[key] = value;
     else if (hasDefault) answers[key] = null;
   }
-  const missing = shown
-    .filter(({ required }) => required !== undefined && holds(required))
-    .map(({ key }) => key)
-    .filter((key) => !answers[key]);
-  return { answers, missing };
+  const shown = asked
+    .map(({ question, usesDefault }) => ({ ...question, usesDefault }))
+    .filter(({ key, reask, usesDefault }) => {
+      const isAnswered = answers[key] !== undefined && answers[key] !== null;
+      return !(usesDefault && isAnswered) || holds(reask);
+    });
+  const missing = shown.filter((each) => holds(each.required) && !answers[each.key]);
+  const wronglyLocked = shown.filter((each) => each.usesDefault && locked.includes(each.key));
+  return {
+    answers,
+    shown: shown.map(({ key }) => key),
+    missing: missing.map(({ key }) => key),
+    wronglyLocked: wronglyLocked.map(({ key }) => key),
+  };
 };
 
 describe('random forms', () => {
@@ -491,13 +521,13 @@ describe('random forms', () => {
       const bindings = { mine: pick(['a', 'c']) };
       const questions: ComposedQuestion[] = [];
       for (let index = 0; index < 8; index++) {
-        const test = (): Condition =>
-          index === 0 || random() < 0.4
+        const test = (reads: number): Condition =>
+          reads === 0 || random() < 0.4
             ? pick([
                 organizationIs('tier', pick(['free', 'pro'])),
                 answered('actor:User.role', { operator: 'equals', bind: 'mine' }),
               ])
-            : answered(`q${Math.floor(random() * index)}`, {
+            : answered(`q${Math.floor(random() * reads)}`, {
                 operator: pick(['equals', 'notEquals', 'contains']),
                 ...pick([
                   { value: pick(['a', 'b']) },
@@ -506,9 +536,9 @@ describe('random forms', () => {
                   { operator: pick(['in', 'notIn']), path: 'actor:User.picks' },
                 ]),
               });
-        const nested = (depth: number): Condition => {
-          if (depth === 0 || random() < 0.4) return test();
-          const arm = () => nested(depth - 1);
+        const nested = (depth: number, reads = index): Condition => {
+          if (depth === 0 || random() < 0.4) return test(reads);
+          const arm = () => nested(depth - 1, reads);
           return pick<() => Condition>([
             () => ({ all: [arm(), arm()] }),
             () => ({ any: [arm(), arm()] }),
@@ -523,7 +553,7 @@ describe('random forms', () => {
         const rest = {
           ...(conditions !== undefined && { conditions }),
           ...(required !== undefined && { required }),
-          ...(random() < 0.4 && { reask: condition() ?? true }),
+          ...(random() < 0.4 && { reask: random() < 0.3 ? true : nested(2, 8) }),
         };
         const id = `q${index}`;
         const options = { a: condition(), b: condition(), c: condition() };
@@ -546,7 +576,6 @@ describe('random forms', () => {
             : pick<unknown>(type === 'Boolean' ? [true, false, null] : ['a', 'b', 'c', null]);
 
       const given = { 'context:Organization': organization, 'actor:User': user };
-      const { answers, missing } = expected(questions, draft, given, bindings);
       const form = buildForm({
         questions: questions.toReversed(),
         actor: { model: 'User', record: user },
@@ -555,9 +584,14 @@ describe('random forms', () => {
       });
       expect(JSON.stringify(form)).not.toMatch(/Organization|User|bind/);
 
+      const locked = form.questions.filter(({ reask }) => reask === false).map(({ key }) => key);
+      const rules = expected(questions, draft, given, bindings, locked);
+      expect(rules.wronglyLocked).toEqual([]);
       const page = displayForm({ form, draft });
-      expect(page.answers).toEqual(answers as never);
-      expect(page.issues.map(({ key }) => key).toSorted()).toEqual(missing.toSorted());
+      expect(page.answers).toEqual(rules.answers as never);
+      const shown = page.questions.filter(({ status }) => status === 'shown');
+      expect(shown.map(({ key }) => key).toReversed()).toEqual(rules.shown);
+      expect(page.issues.map(({ key }) => key).toReversed()).toEqual(rules.missing);
       expect(displayForm({ form, draft: page.answers })).toEqual(page);
     }
   });

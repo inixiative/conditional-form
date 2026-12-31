@@ -6,6 +6,7 @@ export type {
   ConditionalFormModels,
 } from './core/build/engineGlobals';
 export type { Option, Question } from './core/build/types';
+export { validateQuestions } from './core/build/validateQuestions';
 export { type DisplayFormOptions, displayForm } from './core/display/displayForm';
 export type {
   DisplayedForm,

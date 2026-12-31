@@ -8,10 +8,11 @@ import { invariant } from 'es-toolkit';
 import { set } from 'es-toolkit/compat';
 import type { BuiltForm, ComposedQuestion } from '../shared/types';
 import { findSettledAnswer } from './findSettledAnswer';
-import { listDecidingConditions } from './listDecidingConditions';
+import { listConditions } from './listConditions';
 import { listKnown } from './listKnown';
 import { orderQuestions } from './orderQuestions';
 import { settleByOptions } from './settleByOptions';
+import { validateQuestions } from './validateQuestions';
 
 export type BuildFormOptions = {
   /** From `composeForm` or `composeFreeForm`. */
@@ -30,7 +31,8 @@ export type BuildFormOptions = {
  *  is worked out and written in, and every question and option that can't be reached is left out. */
 export const buildForm = (options: BuildFormOptions): BuiltForm => {
   const { questions, bindings = {}, now = new Date() } = options;
-  const conditions = questions.flatMap((each) => [...listDecidingConditions(each), each.required]);
+  validateQuestions(questions);
+  const conditions = questions.flatMap(listConditions);
   // The browser has no bindings, so none may be left in the form.
   for (const name of conditions.flatMap((each) => listBindings(each, { required: true })))
     invariant(Object.hasOwn(bindings, name), `no binding for ${name}`);
@@ -62,7 +64,11 @@ export const buildForm = (options: BuildFormOptions): BuiltForm => {
   const form: BuiltForm = {
     questions: questions
       .flatMap(({ key }) => built.get(key) ?? [])
-      .map((question) => ({ ...question, required: resolve(question.required) })),
+      .map((question) => ({
+        ...question,
+        required: resolve(question.required),
+        reask: resolve(question.reask),
+      })),
     evaluationOrder: [...built.keys()],
   };
   // As the browser will have it, so the server works the same form out.
