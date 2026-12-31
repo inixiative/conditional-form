@@ -1,6 +1,6 @@
 import { invariant, isPlainObject } from 'es-toolkit';
+import { validateName } from '../validate/validateName';
 import { COLUMNS } from './columns';
-import { validateName } from './validateName';
 
 /** A misspelled name would otherwise read as an empty column. */
 export const validateModels = (models: unknown): void => {

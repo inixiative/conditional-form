@@ -1,6 +1,6 @@
 import { invariant, isNil } from 'es-toolkit';
+import { isOptionValue } from '../shared/isOptionValue';
 import type { OptionValue } from '../shared/types';
-import { isOptionValue } from './isOptionValue';
 import { readRow } from './readRow';
 import { sortByPosition } from './sortByPosition';
 import type { Option } from './types';

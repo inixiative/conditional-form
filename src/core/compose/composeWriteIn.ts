@@ -1,8 +1,8 @@
 import { invariant } from 'es-toolkit';
+import { isOptionValue } from '../shared/isOptionValue';
 import { pickOf } from '../shared/pickOf';
 import type { ComposedQuestion } from '../shared/types';
 import { composeQuestion } from './composeQuestion';
-import { isOptionValue } from './isOptionValue';
 import type { Option, Question } from './types';
 
 /** The question that asks for the text, when an option of this one is a write-in. */
@@ -12,7 +12,7 @@ export const composeWriteIn = ({ key, type, label, options }: Question): Compose
   );
   const [first] = writeIns;
   if (!first) return [];
-  const isList = type.endsWith('[]');
+  const isList = type?.endsWith('[]');
   const isOnlyOne = writeIns.length === 1;
   invariant(isOnlyOne || !isList, `${key} takes several picks, so one option can be a write-in`);
   return [

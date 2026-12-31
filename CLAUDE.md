@@ -1,0 +1,69 @@
+# conditional-form — Agent Guide
+
+Headless conditional forms on `@inixiative/json-rules`. It draws nothing and stores nothing. The
+README says how to use it; this says how it is put together, and what Aron has ruled (2026-12-31).
+
+## Order is the design
+
+**A question reads only the ones above it.** That holds for any field that takes a condition: today
+`conditions`, `required`, `reask`, and the `conditions` of its options. `validateOrder` refuses the
+rest. A new field that takes a condition goes in `listConditions`, which every check reads.
+
+- When a question must read one below it, change the order of the form. Don't sort the questions, and
+  don't add an evaluation order: both were built and taken out.
+- Loops can't happen, so nothing looks for them.
+- Serving and displaying each go through the questions once, from the top.
+- A form builder offers only the questions above, and after a reorder it shows which conditions broke.
+
+## The life of a form
+
+| Step | Who | What runs |
+| --- | --- | --- |
+| Build | an admin, in the browser | Not here yet. Checks the form as it is edited. |
+| Save | the server | `validateForm(composeForm(form))` |
+| Serve | the server | `serveForm`: one person's form, as JSON |
+| Fill in | that person, in the browser | `displayForm` on every change |
+| Submit | the server | `serveForm` and `displayForm` again, on what was sent |
+
+**Build is the admin's word**, and serve is the server's. One question's rule can read another's
+answer, so check the whole list when any of them is saved.
+
+`core/` has no React, and a folder for each part: `compose`, `validate`, `serve`, `display`. Compose
+and validate stand by themselves, as building and saving need them without the rest.
+
+## How a form is served
+
+`serveForm` is a controller: one line per step, and the work is in the helpers of that step.
+
+| Step | Where | What it does |
+| --- | --- | --- |
+| Compose | `compose/` | Reads `form` (your rows, by `conditionalForm.models`) or `questions` (a free form) into one list. Throws only on what it can't read. |
+| Bind | `serve/bindForm.ts` | Fills in each `{ bind }` with `bindRule`, and throws on a missing one. |
+| Validate | `validate/` | Every check on the form. Also called when a form is saved, before there are bindings. |
+| Prune | `serve/prune/` | Leaves out what this person can't get to, and writes in what is known. |
+
+Prune keeps a record of what is **known**: the actor, the context, and each answer that is certain
+before anyone types. For each question, `pruneQuestion` works out its conditions against that record.
+
+- **`resolveByOptions`** answers a test that comes out the same whichever option is left to pick. So a
+  question that waits for a removed option goes too.
+- **`findKnownAnswer`** finds an answer that is certain: a default that is never asked again, or the
+  only option left. It joins what is known, for the questions below.
+- **`listKnownFor`** holds an answer back from a test that compares it with another answer. The other
+  may still be to come, and then the browser, which has both, decides.
+
+A condition reads three sources: the answers above, `actor:Model.field` and `context:Model.field`. A
+binding is not a fourth. It only fills in the value a test compares with.
+
+## Rules
+
+- **Use json-rules.** Never walk a condition by hand or work a test out here: `listFields`,
+  `bindRule`, `preResolve` and `check` do it. What is missing goes into json-rules.
+  To look at or change each test of a condition, use `mapTests`.
+- **The browser gets questions only**: no actor, no context, no bindings.
+- **What the page sends is a draft.** The server makes the form again and works it out itself.
+- **One file, one concern, one named export.** Validators throw.
+- **As few names as possible**, and the ones that are here: form, formQuestion, question, option.
+- Code goes in `core/shared/` only when more than one part uses it.
+
+Check with `bun run check`.

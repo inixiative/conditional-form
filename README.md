@@ -4,7 +4,7 @@
 
 **Headless conditional forms on [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).** It draws nothing and stores nothing. MIT licensed.
 
-There are two ways to make a form, and both give you the same list of questions with their options:
+A form is a list of questions in order, and **a question reads only the ones above it**. There are two ways to make one, and both give you the same list:
 
 - **`composeForm`** takes a form you store.
 - **`composeFreeForm`** takes questions you already have.
@@ -33,7 +33,7 @@ const questions = composeForm(form);
 - **Every `id` is optional.** A composed question has its own `id`, and `formQuestionId` for its row on this form.
 - **`required`** is a condition too; `true` means always.
 - **`default`** is an answer the form fills in, so the question isn't shown.
-- **`reask`** shows the question even though it has an answer. It is a condition too.
+- **`reask`** shows the question even though it has a default. It is a condition too.
 - **An empty column counts as absent**, and a column the library doesn't know stays behind.
 - **Load the options too.** Without them, a question reads as one that has none.
 
@@ -104,6 +104,63 @@ Put `writeIn: true` on an option, such as "Other". Picking it asks for text, in 
 ```
 
 The pick stays an ordinary answer, so conditions and counts read it as before. Several options can be write-ins when one is picked, and only one when several are.
+
+## Serve one person's form
+
+```ts
+const served = serveForm({
+  form, // as you store it, or `questions` for a free form
+  actor: { model: 'User', record: user },
+  context: { Account: account },
+  bindings: { regions: ['CA', 'NV'] },
+});
+```
+
+A condition can read three things:
+
+| Written as | Reads |
+| --- | --- |
+| `rounds` | The answer to a question above |
+| `actor:User.role` | Who fills the form in |
+| `context:Account.region` | Where the form is shown, or anything else you pass, by model |
+
+`{ bind: 'regions' }` in place of a `value` takes it from `bindings`, as in `check()` of [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).
+
+What those decide is worked out on the server, and only questions are sent. So one question can ask for something else in each region:
+
+```ts
+{
+  any: [
+    { all: [{ field: 'context:Account.region', operator: 'equals', value: 'CA' },
+            { field: 'employees', operator: 'greaterThan', value: 50 }] },
+    { all: [{ field: 'context:Account.region', operator: 'equals', value: 'NY' },
+            { field: 'employees', operator: 'greaterThan', value: 100 }] },
+  ],
+}
+// in California the browser gets: { field: 'employees', operator: 'greaterThan', value: 50 }
+```
+
+- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does the text of a removed write-in. What only a mix of conditions rules out can stay in the form, and never shows.
+- **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it. So is a test with theirs on the left and an answer on the right: put the answer in `field`.
+- **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
+- **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
+- **A default that isn't asked again, or the only option left, is an answer already**, so what it rules out is left out too. The answer itself does reach the browser.
+- **A question this form doesn't ask is unanswered.** A condition can read it, so one question can be used in forms that ask different things.
+
+It takes four steps, each in its own place: compose, bind, validate, prune.
+
+## Check a form when it is saved
+
+```ts
+validateForm(composeForm(form));
+```
+
+It needs no bindings, and `serveForm` runs it too. It refuses:
+
+- **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
+- **Two questions with one key**, or a key inside another's.
+- **A condition on what is only around a question**: `configuration`, where the question is `configuration.rounds`.
+- **A question that is wrong by itself**: no label, a type or an input that doesn't exist, an option or a default of another type.
 
 ## Types and inputs
 

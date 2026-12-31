@@ -55,3 +55,6 @@ export type ComposedQuestion = {
   reask: Condition;
   options?: readonly ComposedOption[];
 };
+
+/** One person's form, as plain JSON for a browser. */
+export type ServedForm = { questions: readonly ComposedQuestion[] };
