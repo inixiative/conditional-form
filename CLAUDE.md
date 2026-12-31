@@ -25,9 +25,8 @@ rest. A new field that takes a condition goes in `listConditions`, which every c
 | Fill in | that person, in the browser | `displayForm` on every change |
 | Submit | the server | `serveForm` and `displayForm` again, on what was sent |
 
-**Build is the admin's word**, and serve is the server's. A stored form and a free form differ only in
-what is composed. In a free form one question's rule can read another's answer, so check the whole
-list when one of them is saved.
+**Build is the admin's word**, and serve is the server's. One question's rule can read another's
+answer, so check the whole list when any of them is saved.
 
 `core/` has no React, and a folder for each part: `compose`, `validate`, `serve`, `display`. Compose
 and validate stand by themselves, as building and saving need them without the rest.
