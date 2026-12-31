@@ -75,7 +75,7 @@ describe('buildForm', () => {
   test('refuses a condition on what is only around a question', () => {
     const conditions = answered('fit', { operator: 'exists' });
     expect(() => keysOf([text('fit.size'), text('why', { conditions })])).toThrow(
-      'a condition reads fit, which is no question; read fit.size',
+      'why reads fit, which is no question; read one in it, such as fit.size',
     );
   });
 
@@ -112,6 +112,25 @@ describe('buildForm', () => {
     const form = build(later, {});
     expect(form.questions.map(({ key }) => key)).toEqual(['size', 'why', 'fit.tall']);
     expect(form.evaluationOrder).toEqual(['fit.tall', 'size', 'why']);
+  });
+
+  test('rules out what a default does when the context says not to ask again', () => {
+    const questions = [
+      text('a', { default: 'x', reask: organizationIs('tier', 'pro') }),
+      text('b', { conditions: answerIs('a', 'y') }),
+    ];
+    expect(keysOf(questions, { tier: 'free' })).toEqual(['a']);
+    expect(keysOf(questions, { tier: 'pro' })).toEqual(['a', 'b']);
+  });
+
+  test('lets reask read any question, itself and later ones included', () => {
+    const questions = [
+      text('a', { default: 'x', reask: answerIs('b', 'x') }),
+      text('b', { conditions: answerIs('a', 'x'), default: 'y', reask: answerIs('b', 'z') }),
+    ];
+    expect(build(questions, {}).questions).toEqual(questions);
+    const [first] = build([questions[0], text('b', { conditions: false })] as never, {}).questions;
+    expect(first?.reask).toBe(false);
   });
 
   test('refuses questions that decide each other, but not ones that require each other', () => {
@@ -322,6 +341,15 @@ describe('an option this person cannot have', () => {
       choice('size', { s: undefined }),
       text('small'),
     ]);
+  });
+
+  test('says nothing of a test that compares with something else', () => {
+    const conditions = answered('department', {
+      operator: 'in',
+      path: 'context:Organization.open',
+    });
+    const [, why] = build([department, text('why', { conditions })], { open: ['sales'] }).questions;
+    expect(why?.conditions).toEqual(answered('department', { operator: 'in', value: ['sales'] }));
   });
 
   test('may leave one that is only sometimes the answer', () => {

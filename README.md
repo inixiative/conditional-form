@@ -33,7 +33,7 @@ const questions = composeForm(form);
 - **Every `id` is optional.** A composed question has its own `id`, and `formQuestionId` for its row on this form.
 - **`required`** is a condition too; `true` means always.
 - **`default`** is an answer the form fills in, so the question isn't shown.
-- **`reask`** shows the question even though it has an answer. It is a condition too.
+- **`reask`** shows the question even though it has a default. It is a condition too.
 - **An empty column counts as absent**, and a column the library doesn't know stays behind.
 - **Load the options too.** Without them, a question reads as one that has none.
 
@@ -145,9 +145,22 @@ What those decide is worked out on the server, and only questions are sent. So o
 - **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
 - **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
 - **A default that isn't asked again, or the only option left, is an answer already**, so what it rules out is left out too. The answer itself does reach the browser.
-- **Questions can be decided by later ones.** The order to work them out in comes with the form. Questions that decide each other are refused.
+- **Questions can be decided by later ones.** The order to work them out in comes with the form.
 - **A question this form doesn't ask is unanswered.** A condition can read it, so one question can be used in forms that ask different things.
-- **A condition reads a question, not what is around it**: `configuration.rounds`, never `configuration`. That is refused.
+
+## Check a form when it is saved
+
+```ts
+validateQuestions(composeForm(form));
+```
+
+`composeForm` refuses a question that is wrong by itself, such as a default of the wrong type. `validateQuestions` refuses what is wrong between them:
+
+- **Questions that decide each other**, however long the loop, through options too. It is refused even when no one person could meet it. Only `conditions` count: `required` and `reask` change no answer, so they can read any question.
+- **Two questions with one key.**
+- **A condition on what is only around a question**: `configuration`, where the question is `configuration.rounds`.
+
+`buildForm` runs it too.
 
 ## Types and inputs
 
