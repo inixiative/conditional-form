@@ -6,22 +6,22 @@ import {
   mapCondition,
 } from '@inixiative/json-rules';
 import { uniq } from 'es-toolkit';
-import { answersToRecord } from '../shared/answersToRecord';
-import { pickOf } from '../shared/pickOf';
-import type { ComposedQuestion } from '../shared/types';
+import { answersToRecord } from '../../shared/answersToRecord';
+import { pickOf } from '../../shared/pickOf';
+import type { ComposedQuestion } from '../../shared/types';
 
 /** Answers each test of a question that comes out the same whichever option is picked, or none. So
  *  what waits for an option this person can't have never holds. */
-export const settleByOptions = (
+export const resolveByOptions = (
   condition: Condition,
-  questions: ReadonlyMap<string, ComposedQuestion>,
+  questions: readonly ComposedQuestion[],
   checkOptions: CheckOptions,
 ): Condition =>
   mapCondition(condition, {
     below: () => false,
     after: (node) => {
       const test = node as Condition;
-      const { key, type, options } = questions.get(String(node.field)) ?? {};
+      const { key, type, options } = questions.find((each) => each.key === node.field) ?? {};
       if (!key || !options || listFields(test).length > 1) return test;
       const isList = type?.endsWith('[]');
       // Of a list, only these ask each pick by itself.

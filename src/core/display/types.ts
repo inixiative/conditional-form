@@ -12,7 +12,7 @@ export type DisplayedOption = OptionPick & Pick<ComposedOption, 'label' | 'descr
 
 export type IssueCode = 'required' | 'invalidType' | 'invalidRange';
 
-/** One question worked out from the draft, before what is required or asked again is known. */
+/** What was entered for one question, before what is required or asked again is known. */
 export type WorkedOutQuestion = {
   /** `automatic`: the question is not drawn, and the one option left or its default is the answer. */
   status: 'hidden' | 'automatic' | 'shown';

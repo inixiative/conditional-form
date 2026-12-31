@@ -1,10 +1,9 @@
-import { answersToRecord } from '../shared/answersToRecord';
+import { set } from 'es-toolkit/compat';
 import { isUnanswered } from '../shared/isUnanswered';
-import type { Answers, AnswerValue, BuiltForm, ComposedQuestion } from '../shared/types';
+import type { Answers, BuiltForm } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
 import { holdsFor } from './holdsFor';
-import type { DisplayedForm, Holds, WorkedOutQuestion } from './types';
-import { workOutQuestion } from './workOutQuestion';
+import type { DisplayedForm, Holds } from './types';
 
 export type DisplayFormOptions = {
   form: BuiltForm;
@@ -23,28 +22,22 @@ export const displayForm = ({
   now = new Date(),
 }: DisplayFormOptions): DisplayedForm => {
   const answers: Answers = {};
-  let record: Record<string, unknown> = {};
+  const record: Record<string, unknown> = {};
   const holds: Holds = (condition) => holdsFor(condition, record, { now });
 
-  const questionsByKey = new Map(form.questions.map((question) => [question.key, question]));
-  const workedOutByKey = new Map<string, WorkedOutQuestion>();
-  for (const key of form.evaluationOrder) {
-    const question = questionsByKey.get(key) as ComposedQuestion;
-    const workedOut = workOutQuestion(question, draft?.[key], holds);
-    workedOutByKey.set(key, workedOut);
-    const { status, value } = workedOut;
-    if (isUnanswered(value)) {
+  const questions = form.questions.map((question) => {
+    const { key } = question;
+    const displayed = displayQuestion(question, draft?.[key], holds);
+    const { status, value } = displayed;
+    if (!isUnanswered(value)) {
+      answers[key] = value;
+      set(record, key.split('.'), value);
+    } else if (status === 'shown' && !isUnanswered(question.default)) {
       // Left out, the server would fill the default in again.
-      if (status === 'shown' && !isUnanswered(question.default)) answers[key] = null;
-      continue;
+      answers[key] = null;
     }
-    answers[key] = value as AnswerValue;
-    record = answersToRecord(answers);
-  }
-
-  const questions = form.questions.map((question) =>
-    displayQuestion(question, workedOutByKey.get(question.key) as WorkedOutQuestion, holds),
-  );
+    return displayed;
+  });
   const issues = questions.flatMap(({ key, issue }) => (issue ? [{ key, code: issue }] : []));
   return { questions, answers, issues, valid: issues.length === 0 };
 };

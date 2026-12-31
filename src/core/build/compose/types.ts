@@ -1,7 +1,7 @@
 import type { Condition } from '@inixiative/json-rules';
-import type { Input } from '../shared/inputs';
-import type { AnswerValue, Id, OptionPick, OptionValue } from '../shared/types';
-import type { ValueType } from '../shared/valueTypes';
+import type { Input } from '../../shared/inputs';
+import type { AnswerValue, Id, OptionPick, OptionValue } from '../../shared/types';
+import type { ValueType } from '../../shared/valueTypes';
 
 export type Option = OptionPick & {
   label: string;

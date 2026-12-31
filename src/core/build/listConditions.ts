@@ -1,10 +1,10 @@
 import type { Condition } from '@inixiative/json-rules';
 import type { ComposedQuestion } from '../shared/types';
-import { listDecidingConditions } from './listDecidingConditions';
 
-/** Every condition on a question. */
+/** Every condition on a question and its options. */
 export const listConditions = (question: ComposedQuestion): Condition[] => [
-  ...listDecidingConditions(question),
+  question.conditions,
+  ...(question.options ?? []).map((option) => option.conditions),
   question.required,
   question.reask,
 ];

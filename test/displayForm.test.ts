@@ -21,7 +21,7 @@ const range = (key: string, type: ValueType = 'Int[]') => text(key, { type, inpu
 const display = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
-  given: Partial<BuildFormOptions> = {},
+  given: Pick<BuildFormOptions, 'actor' | 'context' | 'bindings'> = {},
 ) => displayForm({ form: buildForm({ questions, ...given }), draft });
 
 const questionIn = (form: DisplayedForm, key: string): DisplayedQuestion => {
@@ -32,7 +32,7 @@ const questionIn = (form: DisplayedForm, key: string): DisplayedQuestion => {
 
 describe('displayForm', () => {
   test('keeps a hidden answer in the draft and out of what is sent', () => {
-    const questions = [text('why', { conditions: answerIs('leaving', true) }), checkbox('leaving')];
+    const questions = [checkbox('leaving'), text('why', { conditions: answerIs('leaving', true) })];
     const draft = Object.freeze({ leaving: false, why: 'moving' });
     expect(display(questions, draft).answers).toEqual({ leaving: false });
     expect(display(questions, { ...draft, leaving: true }).answers).toEqual({
@@ -47,8 +47,8 @@ describe('displayForm', () => {
     pickup: answerIs('country', 'US'),
   });
   const shipping = [
-    delivery,
     text('country'),
+    delivery,
     text('note', { conditions: answerIs('delivery', 'post') }),
   ];
 
@@ -66,15 +66,15 @@ describe('displayForm', () => {
   });
 
   test('sends nothing when no option is left, even if required', () => {
-    const form = display([{ ...delivery, required: true }, text('country')], { country: 'JP' });
+    const form = display([text('country'), { ...delivery, required: true }], { country: 'JP' });
     expect(questionIn(form, 'delivery')).toMatchObject({ status: 'hidden', value: undefined });
     expect(form).toMatchObject({ answers: { country: 'JP' }, valid: true });
   });
 
   test('treats a pick that is no longer offered as unanswered', () => {
     const questions = [
-      choice('size', { s: undefined, m: undefined, l: answerIs('tall', true) }, { required: true }),
       checkbox('tall'),
+      choice('size', { s: undefined, m: undefined, l: answerIs('tall', true) }, { required: true }),
     ];
     const form = display(questions, { size: 'l', tall: false });
     expect(form.answers).toEqual({ tall: false });
@@ -96,12 +96,9 @@ describe('displayForm', () => {
     expect(display([agree], { agree: true }).valid).toBe(true);
   });
 
-  test('requires from the finished answers, both ways round', () => {
-    const exists = { operator: 'exists' };
-    const questions = [
-      text('email', { required: answered('phone', exists) }),
-      text('phone', { required: answered('email', exists) }),
-    ];
+  test('requires what the answers above ask for', () => {
+    const required = answered('email', { operator: 'exists' });
+    const questions = [text('email'), text('phone', { required })];
     expect(display(questions, {}).valid).toBe(true);
     expect(display(questions, { email: 'a@b.c' }).issues).toEqual([
       { key: 'phone', code: 'required' },
@@ -279,7 +276,7 @@ describe('displayForm', () => {
   describe('a default', () => {
     const size = choice('size', { s: undefined, l: answerIs('tall', true) }, { required: true });
     const asked = { default: 'l', reask: answerIs('unsure', true) };
-    const questions = [{ ...size, ...asked }, checkbox('tall'), checkbox('unsure')];
+    const questions = [checkbox('tall'), checkbox('unsure'), { ...size, ...asked }];
 
     test('is sent without being shown, whatever the page sends', () => {
       const form = display([text('source', { default: 'web' })], { source: 'forged' });
@@ -301,7 +298,7 @@ describe('displayForm', () => {
       expect(size(sure)).toMatchObject({ status: 'automatic', value: 's' });
       const cleared = display(questions, { ...draft, unsure: false, size: null });
       expect(size(cleared)).toMatchObject({ status: 'shown', issue: 'required' });
-      const broken = [text('a', { type: 'Int', default: 1, reask: answerIs('b', 'x') }), text('b')];
+      const broken = [text('b'), text('a', { type: 'Int', default: 1, reask: answerIs('b', 'x') })];
       expect(questionIn(display(broken, { a: 'junk' }), 'a')).toMatchObject({
         status: 'shown',
         issue: 'invalidType',
@@ -309,15 +306,15 @@ describe('displayForm', () => {
     });
 
     test('does not hide a checkbox that was sent something else', () => {
-      const questions = [checkbox('a', { default: true, reask: answerIs('b', 'x') }), text('b')];
+      const questions = [text('b'), checkbox('a', { default: true, reask: answerIs('b', 'x') })];
       expect(questionIn(display(questions, { a: 'junk' }), 'a')).toMatchObject({
         status: 'shown',
         issue: 'invalidType',
       });
     });
 
-    test('is asked again for an answer that comes later', () => {
-      const questions = [text('a', { default: 'x', reask: answerIs('b', 'no') }), text('b')];
+    test('is asked again for an answer above', () => {
+      const questions = [text('b'), text('a', { default: 'x', reask: answerIs('b', 'no') })];
       expect(questionIn(display(questions, { b: 'yes' }), 'a').status).toBe('automatic');
       expect(questionIn(display(questions, { b: 'no' }), 'a').status).toBe('shown');
     });
@@ -338,13 +335,10 @@ describe('displayForm', () => {
         ...size,
         options: [...(choice('_', { m: undefined }).options ?? []), ...(size.options ?? [])],
       };
-      const form = display([{ ...three, default: 'l' }, checkbox('tall')], { tall: false });
+      const questions = [checkbox('tall'), { ...three, default: 'l' }];
+      const form = display(questions, { tall: false });
       expect(questionIn(form, 'size')).toMatchObject({ status: 'shown', issue: 'required' });
-      expect(display([{ ...three, default: 'l' }, checkbox('tall')], { tall: true })).toMatchObject(
-        {
-          answers: { size: 'l', tall: true },
-        },
-      );
+      expect(display(questions, { tall: true }).answers).toEqual({ size: 'l', tall: true });
     });
   });
 
@@ -407,8 +401,8 @@ describe('displayForm', () => {
 
   test('shows no conditions', () => {
     const questions = [
-      choice('a', { x: answerIs('b', 'y') }, { conditions: answerIs('b', 'y'), default: 'x' }),
       text('b'),
+      choice('a', { x: answerIs('b', 'y') }, { conditions: answerIs('b', 'y'), default: 'x' }),
     ];
     expect(JSON.stringify(display(questions, { b: 'y' }))).not.toMatch(/conditions|reask|default/);
   });
@@ -434,8 +428,8 @@ describe('displayForm', () => {
 
   test('puts an answer where its key says, for conditions and for the record', () => {
     const questions = [
-      text('note', { conditions: answerIs('configuration.rounds', 5) }),
       ofType('configuration.rounds', 'Int'),
+      text('note', { conditions: answerIs('configuration.rounds', 5) }),
     ];
     const { answers } = display(questions, { 'configuration.rounds': 5, note: 'x' });
     expect(answersToRecord(answers)).toEqual({ configuration: { rounds: 5 }, note: 'x' });
@@ -463,7 +457,7 @@ const seeded = (seed: number) => () => {
   return seed / 4294967296;
 };
 
-/** The rules written out again, plainly, for questions whose conditions only read earlier ones. */
+/** The rules written out again, plainly. */
 const expected = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
@@ -553,7 +547,7 @@ describe('random forms', () => {
         const rest = {
           ...(conditions !== undefined && { conditions }),
           ...(required !== undefined && { required }),
-          ...(random() < 0.4 && { reask: random() < 0.3 ? true : nested(2, 8) }),
+          ...(random() < 0.4 && { reask: random() < 0.3 ? true : nested(2) }),
         };
         const id = `q${index}`;
         const options = { a: condition(), b: condition(), c: condition() };
@@ -577,7 +571,7 @@ describe('random forms', () => {
 
       const given = { 'context:Organization': organization, 'actor:User': user };
       const form = buildForm({
-        questions: questions.toReversed(),
+        questions,
         actor: { model: 'User', record: user },
         context: { Organization: organization },
         bindings,
@@ -590,8 +584,8 @@ describe('random forms', () => {
       const page = displayForm({ form, draft });
       expect(page.answers).toEqual(rules.answers as never);
       const shown = page.questions.filter(({ status }) => status === 'shown');
-      expect(shown.map(({ key }) => key).toReversed()).toEqual(rules.shown);
-      expect(page.issues.map(({ key }) => key).toReversed()).toEqual(rules.missing);
+      expect(shown.map(({ key }) => key)).toEqual(rules.shown);
+      expect(page.issues.map(({ key }) => key)).toEqual(rules.missing);
       expect(displayForm({ form, draft: page.answers })).toEqual(page);
     }
   });
