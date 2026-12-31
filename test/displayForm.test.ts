@@ -4,6 +4,7 @@ import { isNull, omitBy } from 'es-toolkit';
 import {
   type AnswerValue,
   answersToRecord,
+  type BuildFormOptions,
   buildForm,
   type ComposedQuestion,
   composeFreeForm,
@@ -20,8 +21,8 @@ const range = (key: string, type: ValueType = 'Int[]') => text(key, { type, inpu
 const display = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
-  context: Record<string, unknown> = {},
-) => displayForm({ form: buildForm({ questions, context }), draft });
+  given: Partial<BuildFormOptions> = {},
+) => displayForm({ form: buildForm({ questions, ...given }), draft });
 
 const questionIn = (form: DisplayedForm, key: string): DisplayedQuestion => {
   const question = form.questions.find((each) => each.key === key);
@@ -107,7 +108,7 @@ describe('displayForm', () => {
     ]);
   });
 
-  test('reads the context, which a draft cannot replace', () => {
+  test('reads the actor, which a draft cannot replace', () => {
     const conditions = {
       field: 'actor:User.role',
       operator: 'equals',
@@ -115,10 +116,10 @@ describe('displayForm', () => {
     } as Condition;
     const questions = [text('audit', { conditions })];
     const draft = { audit: 'x', 'actor:User': { role: 'admin' } };
-    expect(display(questions, draft, { 'actor:User': { role: 'guest' } }).answers).toEqual({});
-    expect(display(questions, draft, { 'actor:User': { role: 'admin' } }).answers).toEqual({
-      audit: 'x',
-    });
+    const answersAs = (role: string) =>
+      display(questions, draft, { actor: { model: 'User', record: { role } } }).answers;
+    expect(answersAs('guest')).toEqual({});
+    expect(answersAs('admin')).toEqual({ audit: 'x' });
   });
 
   const wrong: [ValueType, unknown][] = [
@@ -258,15 +259,15 @@ describe('displayForm', () => {
       text('a', { required: { any: [early, given] } }),
       text('b', { conditions: { any: [early, isPro] } }),
     ];
-    const context = { 'tenant:Organization': { tier: 'pro' } };
-    const form = display(questions, { meta: 'soon', b: 'x' }, context);
+    const context = { Organization: { tier: 'pro' } };
+    const form = display(questions, { meta: 'soon', b: 'x' }, { context });
     expect(form.issues).toEqual([{ key: 'a', code: 'required' }]);
     expect(form.answers).toMatchObject({ b: 'x' });
   });
 
   test('takes a draft that is nothing, or nested too deep to read', () => {
     const questions = [text('a', { required: true })];
-    const form = buildForm({ questions, context: {} });
+    const form = buildForm({ questions });
     for (const draft of [null, undefined])
       expect(displayForm({ form, draft }).issues).toEqual([{ key: 'a', code: 'required' }]);
     const deep = JSON.parse('['.repeat(50_000) + ']'.repeat(50_000));
@@ -396,11 +397,11 @@ describe('displayForm', () => {
   test('reads the clock it is given, and the current time without one', () => {
     const conditions = answered('day', { dateOperator: 'before', value: { ago: { days: 3 } } });
     const questions = [ofType('day', 'DateTime'), text('b', { conditions })];
-    const form = buildForm({ questions, context: {} });
+    const form = buildForm({ questions });
     const draft = { day: '2020-01-01', b: 'x' };
-    const checkOptions = { now: new Date('2020-01-02T00:00:00Z') };
+    const now = new Date('2020-01-02T00:00:00Z');
     expect(displayForm({ form, draft }).answers).toEqual(draft);
-    expect(displayForm({ form, draft, checkOptions }).answers).toEqual({ day: '2020-01-01' });
+    expect(displayForm({ form, draft, now }).answers).toEqual({ day: '2020-01-01' });
   });
 
   test('puts an answer where its key says, for conditions and for the record', () => {
@@ -438,12 +439,13 @@ const seeded = (seed: number) => () => {
 const expected = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
-  context: Record<string, unknown>,
+  given: Record<string, unknown>,
+  bindings: BuildFormOptions['bindings'],
 ) => {
   const answers: Record<string, unknown> = {};
   const holds = (condition?: Condition) =>
     condition === undefined ||
-    check(condition, { ...context, ...omitBy(answers, isNull) }) === true;
+    check(condition, { ...given, ...omitBy(answers, isNull) }, { bindings }) === true;
   const shown: ComposedQuestion[] = [];
   for (const question of questions) {
     const { key, type } = question;
@@ -484,15 +486,25 @@ describe('random forms', () => {
       const random = seeded(seed);
       const pick = <T>(values: readonly T[]): T =>
         values[Math.floor(random() * values.length)] as T;
-      const context = { 'tenant:Organization': { tier: pick(['free', 'pro']) } };
+      const organization = { tier: pick(['free', 'pro']), plan: pick(['a', 'b', 'z', null]) };
+      const user = { role: pick(['a', 'b']), picks: pick([[], ['a'], ['b', 'c']]) };
+      const bindings = { mine: pick(['a', 'c']) };
       const questions: ComposedQuestion[] = [];
       for (let index = 0; index < 8; index++) {
         const test = (): Condition =>
           index === 0 || random() < 0.4
-            ? organizationIs('tier', pick(['free', 'pro']))
+            ? pick([
+                organizationIs('tier', pick(['free', 'pro'])),
+                answered('actor:User.role', { operator: 'equals', bind: 'mine' }),
+              ])
             : answered(`q${Math.floor(random() * index)}`, {
                 operator: pick(['equals', 'notEquals', 'contains']),
-                value: pick(['a', 'b']),
+                ...pick([
+                  { value: pick(['a', 'b']) },
+                  { path: pick(['context:Organization.plan', 'actor:User.role']) },
+                  { bind: 'mine' },
+                  { operator: pick(['in', 'notIn']), path: 'actor:User.picks' },
+                ]),
               });
         const nested = (depth: number): Condition => {
           if (depth === 0 || random() < 0.4) return test();
@@ -533,9 +545,15 @@ describe('random forms', () => {
             ? ['a', 'b', 'c'].filter(() => random() < 0.5)
             : pick<unknown>(type === 'Boolean' ? [true, false, null] : ['a', 'b', 'c', null]);
 
-      const { answers, missing } = expected(questions, draft, context);
-      const form = buildForm({ questions: questions.toReversed(), context });
-      expect(JSON.stringify(form)).not.toContain('Organization');
+      const given = { 'context:Organization': organization, 'actor:User': user };
+      const { answers, missing } = expected(questions, draft, given, bindings);
+      const form = buildForm({
+        questions: questions.toReversed(),
+        actor: { model: 'User', record: user },
+        context: { Organization: organization },
+        bindings,
+      });
+      expect(JSON.stringify(form)).not.toMatch(/Organization|User|bind/);
 
       const page = displayForm({ form, draft });
       expect(page.answers).toEqual(answers as never);

@@ -1,8 +1,6 @@
-import { type CheckOptions, check } from '@inixiative/json-rules';
-import { attempt } from 'es-toolkit';
 import { answersToRecord } from '../shared/answersToRecord';
+import { holdsFor } from '../shared/holdsFor';
 import { isUnanswered } from '../shared/isUnanswered';
-import { mapTests } from '../shared/mapTests';
 import type { Answers, AnswerValue, BuiltForm, ComposedQuestion } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
 import type { DisplayedForm, Holds, WorkedOutQuestion } from './types';
@@ -13,19 +11,20 @@ export type DisplayFormOptions = {
   /** What was entered, by question key, hidden questions included. Untrusted: on submit it is
    *  whatever the page sent. */
   draft: Readonly<Record<string, unknown>> | null | undefined;
-  /** `now` defaults to the current time. */
-  checkOptions?: CheckOptions;
+  /** Defaults to the current time. */
+  now?: Date;
 };
 
 /** Works out which questions and options show, what is required and what to send. The draft is never
- *  changed, so an answer hidden now is there again when its question comes back. A test that an
- *  answer breaks, such as one of a date that reads text, fails: a draft must not stop the form. */
-export const displayForm = ({ form, draft, checkOptions }: DisplayFormOptions): DisplayedForm => {
+ *  changed, so an answer hidden now is there again when its question comes back. */
+export const displayForm = ({
+  form,
+  draft,
+  now = new Date(),
+}: DisplayFormOptions): DisplayedForm => {
   const answers: Answers = {};
-  let data = form.context;
-  const options = { now: new Date(), ...checkOptions };
-  const holds: Holds = (condition) =>
-    mapTests(condition, (test) => attempt(() => check(test, data, options))[1] === true) === true;
+  let record: Record<string, unknown> = {};
+  const holds: Holds = (condition) => holdsFor(condition, record, { now });
 
   const questionsByKey = new Map(form.questions.map((question) => [question.key, question]));
   const workedOutByKey = new Map<string, WorkedOutQuestion>();
@@ -40,7 +39,7 @@ export const displayForm = ({ form, draft, checkOptions }: DisplayFormOptions): 
       continue;
     }
     answers[key] = value as AnswerValue;
-    data = { ...form.context, ...answersToRecord(answers) };
+    record = answersToRecord(answers);
   }
 
   const questions = form.questions.map((question) =>

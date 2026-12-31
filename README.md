@@ -173,15 +173,15 @@ Call it on every change. **`draft`** is what was entered, by question key. Draw 
 **On submit**, the server does the same two steps again. What the page sent is only a draft.
 
 ```ts
-const { answers, valid } = displayForm({ form: buildForm({ questions: composed, context }), draft: submitted });
+const { answers, valid } = displayForm({ form: buildForm({ questions, actor, context }), draft: submitted });
 ```
 
 ### Writing conditions
 
 - **To check a value against a range someone entered**: `{ field: 'seats', operator: 'between', path: 'players' }`.
-- **To check an answer against a list in the context**: `{ field: 'country', operator: 'in', path: 'tenant:Organization.countries' }`.
+- **To check an answer against a list of the context**: `{ field: 'country', operator: 'in', path: 'context:Organization.countries' }`.
 - **Compare a `DateTime` with `dateOperator`**, never `operator`: the same moment can be written with different offsets.
-- **A relative date** such as `{ ago: { days: 3 } }` reads the current time, or `checkOptions.now`.
+- **A relative date** such as `{ ago: { days: 3 } }` reads the current time, or `now`.
 - **An unanswered question is not equal to any value**, so `notEquals` is true for it. Two unanswered questions are equal to each other: add an `exists` test when you compare one with another.
 
 ## Types and inputs
