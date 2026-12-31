@@ -430,6 +430,19 @@ describe('an option this person cannot have', () => {
     expect(keysOf(questions, { tier: 'pro' })).toEqual(['department', 'size', 'why']);
   });
 
+  test('says nothing of a list whose items have a field by the same name', () => {
+    const size = { field: 'size', operator: 'equals', value: 'xl' };
+    const conditions = answered('context:Organization.orders', {
+      arrayOperator: 'any',
+      condition: size,
+    });
+    const { questions } = buildForm({
+      questions: [choice('size', { s: undefined, m: undefined }), text('why', { conditions })],
+      context: { Organization: { orders: [{ size: 'xl' }] } },
+    });
+    expect(questions.map(({ key }) => key)).toEqual(['size', 'why']);
+  });
+
   test('says nothing of a list compared as a whole', () => {
     const sizes = choice(
       'sizes',
