@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import type { ComposedQuestion } from '../shared/types';
+import type { ComposedQuestion } from './types';
 
 /** Every condition on a question and its options. */
 export const listConditions = (question: ComposedQuestion): Condition[] => [

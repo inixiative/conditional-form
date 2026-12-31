@@ -12,19 +12,36 @@ rest. A new field that takes a condition goes in `listConditions`, which every c
 - When a question must read one below it, change the order of the form. Don't sort the questions, and
   don't add an evaluation order: both were built and taken out.
 - Loops can't happen, so nothing looks for them.
-- Building and displaying each go through the questions once, from the top.
+- Serving and displaying each go through the questions once, from the top.
 - A form builder offers only the questions above, and after a reorder it shows which conditions broke.
 
-## How a form is built
+## The life of a form
 
-`buildForm` is a controller: one line per step, and the work is in the helpers of that step.
+| Step | Who | What runs |
+| --- | --- | --- |
+| Build | an admin, in the browser | Not here yet. Checks the form as it is edited. |
+| Save | the server | `validateForm(composeForm(form))` |
+| Serve | the server | `serveForm`: one person's form, as JSON |
+| Fill in | that person, in the browser | `displayForm` on every change |
+| Submit | the server | `serveForm` and `displayForm` again, on what was sent |
+
+**Build is the admin's word**, and serve is the server's. A stored form and a free form differ only in
+what is composed. In a free form one question's rule can read another's answer, so check the whole
+list when one of them is saved.
+
+`core/` has no React, and a folder for each part: `compose`, `validate`, `serve`, `display`. Compose
+and validate stand by themselves, as building and saving need them without the rest.
+
+## How a form is served
+
+`serveForm` is a controller: one line per step, and the work is in the helpers of that step.
 
 | Step | Where | What it does |
 | --- | --- | --- |
-| Compose | `build/compose/` | Reads `form` (your rows, by `conditionalForm.models`) or `questions` (a free form) into one list. Throws only on what it can't read. |
-| Bind | `build/bindForm.ts` | Fills in each `{ bind }` with `bindRule`, and throws on a missing one. |
-| Validate | `build/validate/` | Every check on the form. Also called when a form is saved, before there are bindings. |
-| Prune | `build/prune/` | Leaves out what this person can't get to, and writes in what is known. |
+| Compose | `compose/` | Reads `form` (your rows, by `conditionalForm.models`) or `questions` (a free form) into one list. Throws only on what it can't read. |
+| Bind | `serve/bindForm.ts` | Fills in each `{ bind }` with `bindRule`, and throws on a missing one. |
+| Validate | `validate/` | Every check on the form. Also called when a form is saved, before there are bindings. |
+| Prune | `serve/prune/` | Leaves out what this person can't get to, and writes in what is known. |
 
 Prune keeps a record of what is **known**: the actor, the context, and each answer that is certain
 before anyone types. For each question, `pruneQuestion` works out its conditions against that record.
@@ -45,9 +62,9 @@ binding is not a fourth. It only fills in the value a test compares with.
   `bindRule`, `preResolve` and `check` do it. What is missing goes into json-rules.
   To look at or change each test of a condition, use `mapTests`.
 - **The browser gets questions only**: no actor, no context, no bindings.
-- **What the page sends is a draft.** The server builds the form again and works it out itself.
+- **What the page sends is a draft.** The server makes the form again and works it out itself.
 - **One file, one concern, one named export.** Validators throw.
 - **As few names as possible**, and the ones that are here: form, formQuestion, question, option.
-- Shared code goes in `core/shared/` only when both build and display use it.
+- Code goes in `core/shared/` only when more than one part uses it.
 
 Check with `bun run check`.

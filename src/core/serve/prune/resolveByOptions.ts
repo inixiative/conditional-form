@@ -3,7 +3,7 @@ import { uniq } from 'es-toolkit';
 import { mapTests } from '../../shared/mapTests';
 import { pickOf } from '../../shared/pickOf';
 import type { ComposedQuestion } from '../../shared/types';
-import { answersToRecord } from '../answersToRecord';
+import { answersToRecord } from './answersToRecord';
 
 /** Answers each test of a question that comes out the same whichever option is picked, or none. So
  *  what waits for an option this person can't have never holds. */

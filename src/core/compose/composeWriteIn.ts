@@ -1,7 +1,7 @@
 import { invariant } from 'es-toolkit';
-import { pickOf } from '../../shared/pickOf';
-import type { ComposedQuestion } from '../../shared/types';
-import { isOptionValue } from '../isOptionValue';
+import { isOptionValue } from '../shared/isOptionValue';
+import { pickOf } from '../shared/pickOf';
+import type { ComposedQuestion } from '../shared/types';
 import { composeQuestion } from './composeQuestion';
 import type { Option, Question } from './types';
 

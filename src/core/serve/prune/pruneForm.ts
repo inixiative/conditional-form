@@ -1,7 +1,7 @@
 import { type Condition, preResolve } from '@inixiative/json-rules';
 import { isEqual } from 'es-toolkit';
 import { set } from 'es-toolkit/compat';
-import type { BuiltForm, ComposedQuestion } from '../../shared/types';
+import type { ComposedQuestion, ServedForm } from '../../shared/types';
 import { findKnownAnswer } from './findKnownAnswer';
 import { listKnown } from './listKnown';
 import { listKnownFor } from './listKnownFor';
@@ -22,7 +22,7 @@ export type PruneFormOptions = {
 export const pruneForm = (
   questions: readonly ComposedQuestion[],
   { actor, context, now = new Date() }: PruneFormOptions,
-): BuiltForm => {
+): ServedForm => {
   const known = listKnown(questions, { actor, context });
   const kept: ComposedQuestion[] = [];
   const resolveOnce = (condition: Condition): Condition =>
