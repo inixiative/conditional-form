@@ -1,8 +1,8 @@
 import { answersToRecord } from '../shared/answersToRecord';
-import { holdsFor } from '../shared/holdsFor';
 import { isUnanswered } from '../shared/isUnanswered';
 import type { Answers, AnswerValue, BuiltForm, ComposedQuestion } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
+import { holdsFor } from './holdsFor';
 import type { DisplayedForm, Holds, WorkedOutQuestion } from './types';
 import { workOutQuestion } from './workOutQuestion';
 
