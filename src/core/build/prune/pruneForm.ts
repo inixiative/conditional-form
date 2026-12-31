@@ -1,4 +1,5 @@
 import { type Condition, preResolve } from '@inixiative/json-rules';
+import { isEqual } from 'es-toolkit';
 import { set } from 'es-toolkit/compat';
 import type { BuiltForm, ComposedQuestion } from '../../shared/types';
 import { findKnownAnswer } from './findKnownAnswer';
@@ -26,8 +27,11 @@ export const pruneForm = (
   const kept: ComposedQuestion[] = [];
   const resolveOnce = (condition: Condition): Condition =>
     preResolve(resolveByOptions(condition, kept, { now }), listKnownFor(condition, known), { now });
-  // Twice, as a value written in the first time can decide the test it is in.
-  const resolve = (condition: Condition): Condition => resolveOnce(resolveOnce(condition));
+  // Until nothing changes, as a value written in can decide the test it is in.
+  const resolve = (condition: Condition): Condition => {
+    const resolved = resolveOnce(condition);
+    return isEqual(resolved, condition) ? resolved : resolve(resolved);
+  };
 
   for (const each of questions) {
     const question = pruneQuestion(each, resolve);
