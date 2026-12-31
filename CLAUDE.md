@@ -51,17 +51,29 @@ Prune then settles what it can of each condition, and leaves the rest for the br
 account is in California, and size is over 50". The server knows the region and not the size, so for
 someone in California the browser gets "size is over 50", and for anyone else the question is left out.
 
-It does that in three steps, for every condition of a question:
+What is **given** is the actor and the context. What is **known** is that and the answers that are
+certain before anyone types:
 
-1. **`resolveKnown`** settles the tests of what is **known** (`getKnown`): the actor, the context, and
-   each answer that is certain before anyone types. It reads the condition as a whole, so a test behind
-   an `if` that doesn't hold is never run. A test of two answers stays while one is still to come.
+- **The only option left** is the answer.
+- **A default that is never asked again** is the answer.
+- **A question this person can never see** has no answer. One that is hidden by an answer still to come
+  isn't certain, so the browser decides.
+
+Whatever else a condition reads and isn't there is known to be empty. What is known grows down the form,
+as a certain answer can settle the questions below it.
+
+**Earlier answers are not known**, as the person can still change them. `serveForm` never gets them. They
+are the `draft` of `displayForm`, which works the form out again on every change.
+
+Prune settles a condition in three steps:
+
+1. **`resolveKnown`** settles the tests of what is known. It reads the condition as a whole, so a test
+   behind an `if` that doesn't hold is never run. A test of two answers stays while one is still to come.
 2. **`resolveByOptions`** settles a test that comes out the same whichever option is left to pick. So a
    question that waits for a removed option goes too, and a rule that lists it no longer names it.
 3. `preResolve` with nothing more known puts together what is left.
 
-`findKnownAnswer` finds an answer that is certain: a default that is never asked again, or the only
-option left. It joins what is known, for the questions below.
+`getGiven` and `getKnown` make the two records, and `findKnownAnswer` finds a question's certain answer.
 
 A condition reads three sources: the answers above, `actor:Model.field` and `context:Model.field`. A
 binding is not a fourth. It only fills in the value a test compares with.
