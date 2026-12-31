@@ -1,7 +1,7 @@
 import { bindRule, type CheckOptions, type Condition, listBindings } from '@inixiative/json-rules';
 import { invariant } from 'es-toolkit';
+import { listConditions } from '../shared/listConditions';
 import type { ComposedQuestion } from '../shared/types';
-import { listConditions } from './listConditions';
 
 export type Bindings = NonNullable<CheckOptions['bindings']>;
 

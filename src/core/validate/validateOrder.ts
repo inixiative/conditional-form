@@ -1,8 +1,8 @@
 import { listFields } from '@inixiative/json-rules';
 import { invariant } from 'es-toolkit';
-import type { ComposedQuestion } from '../../shared/types';
-import { isWithin } from '../isWithin';
-import { listConditions } from '../listConditions';
+import { isWithin } from '../shared/isWithin';
+import { listConditions } from '../shared/listConditions';
+import type { ComposedQuestion } from '../shared/types';
 
 /** A question reads only the ones above it, so a form is worked out from the top down, once. */
 export const validateOrder = (questions: readonly ComposedQuestion[]): void => {

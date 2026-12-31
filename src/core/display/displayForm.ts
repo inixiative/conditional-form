@@ -1,13 +1,13 @@
 import { readOwnPath } from '@inixiative/json-rules';
 import { set } from 'es-toolkit/compat';
 import { isUnanswered } from '../shared/isUnanswered';
-import type { BuiltForm } from '../shared/types';
+import type { ServedForm } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
 import { holdsFor } from './holdsFor';
 import type { DisplayedForm, Holds } from './types';
 
 export type DisplayFormOptions = {
-  form: BuiltForm;
+  form: ServedForm;
   /** What was entered, hidden questions included, each where its key says, as in `data`. Untrusted:
    *  on submit it is whatever the page sent. */
   draft: Readonly<Record<string, unknown>> | null | undefined;

@@ -30,7 +30,7 @@ export type DisplayedQuestion = Omit<
   WorkedOutQuestion & { required: boolean };
 
 export type DisplayedForm = {
-  /** Every question of the built form, in display order. Draw the ones that are `shown`. */
+  /** Every question of the served form, in display order. Draw the ones that are `shown`. */
   questions: readonly DisplayedQuestion[];
   /** What to send: shown and automatic answers only, each where its key says. `null` is a default
    *  that was cleared. */

@@ -1,4 +1,4 @@
-import type { ComposedQuestion } from '../../shared/types';
+import type { ComposedQuestion } from '../shared/types';
 import { composeQuestion } from './composeQuestion';
 import { composeWriteIn } from './composeWriteIn';
 import type { Question } from './types';

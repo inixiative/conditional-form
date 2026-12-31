@@ -3,13 +3,13 @@ import { type Condition, check } from '@inixiative/json-rules';
 import { get, has, set } from 'es-toolkit/compat';
 import {
   type AnswerValue,
-  type BuildFormOptions,
-  buildForm,
   type ComposedQuestion,
   composeFreeForm,
   type DisplayedForm,
   type DisplayedQuestion,
   displayForm,
+  type ServeFormOptions,
+  serveForm,
   type ValueType,
 } from '../src';
 import { answered, answerIs, checkbox, choice, organizationIs, several, text } from './fixtures';
@@ -20,8 +20,8 @@ const range = (key: string, type: ValueType = 'Int[]') => text(key, { type, inpu
 const display = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
-  given: Pick<BuildFormOptions, 'actor' | 'context' | 'bindings'> = {},
-) => displayForm({ form: buildForm({ questions, ...given }), draft });
+  given: Pick<ServeFormOptions, 'actor' | 'context' | 'bindings'> = {},
+) => displayForm({ form: serveForm({ questions, ...given }), draft });
 
 const questionIn = (form: DisplayedForm, key: string): DisplayedQuestion => {
   const question = form.questions.find((each) => each.key === key);
@@ -246,7 +246,7 @@ describe('displayForm', () => {
       } as never);
     });
 
-  test('fails only the test that an answer breaks, as the built form does', () => {
+  test('fails only the test that an answer breaks, as the served form does', () => {
     const early = answered('meta', { dateOperator: 'before', value: '2026-01-01' });
     const given = answered('meta', { operator: 'exists' });
     const isPro = organizationIs('tier', 'pro');
@@ -263,7 +263,7 @@ describe('displayForm', () => {
 
   test('takes a draft that is nothing, or nested too deep to read', () => {
     const questions = [text('a', { required: true })];
-    const form = buildForm({ questions });
+    const form = serveForm({ questions });
     for (const draft of [null, undefined])
       expect(displayForm({ form, draft }).issues).toEqual([{ key: 'a', code: 'required' }]);
     const deep = JSON.parse('['.repeat(50_000) + ']'.repeat(50_000));
@@ -412,7 +412,7 @@ describe('displayForm', () => {
   test('reads the clock it is given, and the current time without one', () => {
     const conditions = answered('day', { dateOperator: 'before', value: { ago: { days: 3 } } });
     const questions = [ofType('day', 'DateTime'), text('b', { conditions })];
-    const form = buildForm({ questions });
+    const form = serveForm({ questions });
     const draft = { day: '2020-01-01', b: 'x' };
     const now = new Date('2020-01-02T00:00:00Z');
     expect(displayForm({ form, draft }).data).toEqual(draft);
@@ -466,7 +466,7 @@ const expected = (
   questions: ComposedQuestion[],
   draft: Record<string, unknown>,
   given: Record<string, unknown>,
-  bindings: BuildFormOptions['bindings'],
+  bindings: ServeFormOptions['bindings'],
 ) => {
   const data: Record<string, unknown> = {};
   const record: Record<string, unknown> = {};
@@ -578,7 +578,7 @@ describe('random forms', () => {
         );
 
       const given = { 'context:Organization': organization, 'actor:User': user };
-      const form = buildForm({
+      const form = serveForm({
         questions,
         actor: { model: 'User', record: user },
         context: { Organization: organization },

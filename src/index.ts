@@ -1,12 +1,10 @@
-export { type BuildFormOptions, buildForm } from './core/build/buildForm';
-export { composeForm } from './core/build/compose/composeForm';
-export { composeFreeForm } from './core/build/compose/composeFreeForm';
+export { composeForm } from './core/compose/composeForm';
+export { composeFreeForm } from './core/compose/composeFreeForm';
 export type {
   ConditionalFormEngineGlobals,
   ConditionalFormModels,
-} from './core/build/compose/engineGlobals';
-export type { Option, Question } from './core/build/compose/types';
-export { validateForm } from './core/build/validate/validateForm';
+} from './core/compose/engineGlobals';
+export type { Option, Question } from './core/compose/types';
 export { type DisplayFormOptions, displayForm } from './core/display/displayForm';
 export type {
   DisplayedForm,
@@ -14,16 +12,18 @@ export type {
   DisplayedQuestion,
   IssueCode,
 } from './core/display/types';
+export { type ServeFormOptions, serveForm } from './core/serve/serveForm';
 export { INPUTS, type Input } from './core/shared/inputs';
 export { pickOf } from './core/shared/pickOf';
 export type {
   AnswerValue,
-  BuiltForm,
   ComposedOption,
   ComposedQuestion,
   Id,
   JsonValue,
   OptionPick,
   OptionValue,
+  ServedForm,
 } from './core/shared/types';
 export { VALUE_TYPES, type ValueType } from './core/shared/valueTypes';
+export { validateForm } from './core/validate/validateForm';
