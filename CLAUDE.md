@@ -42,7 +42,8 @@ binding is not a fourth. It only fills in the value a test compares with.
 ## Rules
 
 - **Use json-rules.** Never walk a condition by hand or work a test out here: `listFields`,
-  `bindRule`, `mapCondition`, `preResolve` and `check` do it. What is missing goes into json-rules.
+  `bindRule`, `preResolve` and `check` do it. What is missing goes into json-rules.
+  To look at or change each test of a condition, use `mapTests`.
 - **The browser gets questions only**: no actor, no context, no bindings.
 - **What the page sends is a draft.** The server builds the form again and works it out itself.
 - **One file, one concern, one named export.** Validators throw.
