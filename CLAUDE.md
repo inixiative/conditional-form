@@ -46,16 +46,17 @@ at submit. `displayQuestion` works out one question against the answers above it
 1. Its `conditions` don't hold: it is hidden and has no answer. What was entered stays in the draft.
 2. `workOutChoice` (with options) or `workOutEntry` (without) turns what was entered, or the default,
    into an answer. The only option left is the answer. None left hides the question.
-3. A question with a default is drawn only while it has no answer, or when `reask` holds.
+3. A question with a default is drawn only while `reask` holds, or when its default isn't offered now.
+   Until then the default is the answer, whatever the page sends.
 4. An answer joins the record that the questions below read.
-
-`reask` decides whether a question is drawn, never its answer. The one exception is a `reask` that is
-`false` in the built form: then the default is the answer, whatever the page sends.
 
 ## Rules
 
 - **Use json-rules.** Never walk a condition by hand or work a test out here: `listFields`,
   `bindRule`, `mapCondition`, `preResolve` and `check` do it. What is missing goes into json-rules.
+- **`true` and `false` are conditions.** `conditions`, `required` and `reask` each take either, or a
+  rule. Never add a flag beside one, and never treat a rule that came out `false` as anything but
+  `false`: building turns rules into booleans wherever it can.
 - **The browser gets questions only**: no actor, no context, no bindings.
 - **What the page sends is a draft.** The server builds the form again and works it out itself.
 - **One file, one concern, one named export.** Validators throw.

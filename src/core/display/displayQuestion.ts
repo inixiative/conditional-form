@@ -6,8 +6,8 @@ import type { DisplayedOption, DisplayedQuestion, Holds } from './types';
 import { workOutChoice } from './workOutChoice';
 import { workOutEntry } from './workOutEntry';
 
-/** A question with its answer, and whether it is drawn. The answer is what was entered, or the
- *  default when nothing was. One with a default is drawn only without an answer, or to ask again. */
+/** A question with its answer, and whether it is drawn. One with a default is drawn only while it is
+ *  asked again. Until then the default is the answer, whatever was entered. */
 export const displayQuestion = (
   question: ComposedQuestion,
   entered: unknown,
@@ -23,15 +23,12 @@ export const displayQuestion = (
     ?.filter((option) => holds(option.conditions))
     .map(({ conditions: _, ...option }): DisplayedOption => option);
   const fallback = findDefault(question, options);
-  // A default that is never asked again can't be changed.
-  const isLocked = reask === false && fallback !== undefined;
-  const given = isLocked || entered === undefined ? fallback : entered;
+  const usesDefault = !isUnanswered(fallback) && !holds(reask);
+  const given = usesDefault || entered === undefined ? fallback : entered;
   const workedOut = options ? workOutChoice(type, options, given) : workOutEntry(question, given);
 
   const { value } = workedOut;
-  const isDone =
-    !isUnanswered(fallback) && !isUnanswered(value) && !workedOut.issue && !holds(reask);
-  const status = workedOut.status === 'shown' && isDone ? 'automatic' : workedOut.status;
+  const status = usesDefault ? 'automatic' : workedOut.status;
   const required = status === 'shown' && holds(question.required);
   const unticked = type === 'Boolean' && value === false;
   const missing = required && (unticked || isUnanswered(value));

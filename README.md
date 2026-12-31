@@ -33,7 +33,7 @@ const questions = composeForm(form);
 - **Every `id` is optional.** A composed question has its own `id`, and `formQuestionId` for its row on this form.
 - **`required`** is a condition too; `true` means always.
 - **`default`** is an answer the form fills in, so the question isn't shown.
-- **`reask`** shows the question even though it has a default. It is a condition too.
+- **`reask`** asks the question even though it has a default: `true` for always, or a condition. While it doesn't hold, the default is the answer.
 - **An empty column counts as absent**, and a column the library doesn't know stays behind.
 - **Load the options too.** Without them, a question reads as one that has none.
 
@@ -174,8 +174,8 @@ Call it on every change. **`draft`** is what was entered, by question key. Draw 
 | --- | --- |
 | A question hides | Its answer stays in the draft and is not sent. It is back when the question is. |
 | One option left, pick one | Not drawn, and that option is sent (`status: 'automatic'`). |
-| A `default` that is never asked again | Not drawn, and the default is sent, whatever the page sends (`status: 'automatic'`). |
-| A `default`, asked again when a condition holds | Drawn while the condition holds, filled in with it. What was entered is sent, whether it is drawn or not. Sent as `null` if it was cleared, and then drawn. |
+| A `default` | Not drawn, and the default is sent, whatever the page sends (`status: 'automatic'`). |
+| A `default` while its `reask` holds | Drawn, filled in with the default, and what is entered is sent. Sent as `null` if it was cleared. |
 | A `default` that isn't offered now | Not used: the question is asked. |
 | No options left | Hidden, and nothing is sent. |
 | One option left, pick several | Shown: ticking it is still a yes or no. |

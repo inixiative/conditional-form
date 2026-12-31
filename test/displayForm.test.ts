@@ -295,22 +295,25 @@ describe('displayForm', () => {
       const changed = display(questions, { ...draft, size: 's' });
       expect(size(changed)).toMatchObject({ status: 'shown', value: 's' });
       const sure = display(questions, { ...draft, unsure: false, size: 's' });
-      expect(size(sure)).toMatchObject({ status: 'automatic', value: 's' });
-      const cleared = display(questions, { ...draft, unsure: false, size: null });
+      expect(size(sure)).toMatchObject({ status: 'automatic', value: 'l' });
+      expect(sure.answers).toMatchObject({ size: 'l' });
+      const cleared = display(questions, { ...draft, size: null });
       expect(size(cleared)).toMatchObject({ status: 'shown', issue: 'required' });
-      const broken = [text('b'), text('a', { type: 'Int', default: 1, reask: answerIs('b', 'x') })];
-      expect(questionIn(display(broken, { a: 'junk' }), 'a')).toMatchObject({
-        status: 'shown',
-        issue: 'invalidType',
-      });
     });
 
-    test('does not hide a checkbox that was sent something else', () => {
-      const questions = [text('b'), checkbox('a', { default: true, reask: answerIs('b', 'x') })];
-      expect(questionIn(display(questions, { a: 'junk' }), 'a')).toMatchObject({
-        status: 'shown',
-        issue: 'invalidType',
-      });
+    test('is sent whatever the page sends, until its question is asked again', () => {
+      const reask = answerIs('b', 'x');
+      const questions = [
+        text('b'),
+        text('a', { type: 'Int', default: 1, reask }),
+        checkbox('c', { default: true, reask }),
+      ];
+      const junk = { a: 'junk', c: 'junk' };
+      expect(display(questions, junk)).toMatchObject({ valid: true, answers: { a: 1, c: true } });
+      expect(display(questions, { ...junk, b: 'x' }).issues).toEqual([
+        { key: 'a', code: 'invalidType' },
+        { key: 'c', code: 'invalidType' },
+      ]);
     });
 
     test('is asked again for an answer above', () => {
@@ -463,7 +466,6 @@ const expected = (
   draft: Record<string, unknown>,
   given: Record<string, unknown>,
   bindings: BuildFormOptions['bindings'],
-  locked: string[],
 ) => {
   const answers: Record<string, unknown> = {};
   const holds = (condition: Condition) =>
@@ -477,7 +479,7 @@ const expected = (
     const hasDefault = question.default !== undefined;
     const isOffered = [question.default].flat().every((id) => offered?.includes(id as string) ?? 1);
     const usesDefault = hasDefault && isOffered;
-    const isEntered = key in draft && !(usesDefault && locked.includes(key));
+    const isEntered = key in draft && !(usesDefault && !holds(question.reask));
     const entered = isEntered ? draft[key] : usesDefault ? question.default : undefined;
     let value: unknown = type === 'Boolean' ? entered === true : (entered ?? undefined);
     if (offered && type === 'String[]')
@@ -490,17 +492,12 @@ const expected = (
   }
   const shown = asked
     .map(({ question, usesDefault }) => ({ ...question, usesDefault }))
-    .filter(({ key, reask, usesDefault }) => {
-      const isAnswered = answers[key] !== undefined && answers[key] !== null;
-      return !(usesDefault && isAnswered) || holds(reask);
-    });
+    .filter(({ reask, usesDefault }) => !usesDefault || holds(reask));
   const missing = shown.filter((each) => holds(each.required) && !answers[each.key]);
-  const wronglyLocked = shown.filter((each) => each.usesDefault && locked.includes(each.key));
   return {
     answers,
     shown: shown.map(({ key }) => key),
     missing: missing.map(({ key }) => key),
-    wronglyLocked: wronglyLocked.map(({ key }) => key),
   };
 };
 
@@ -579,9 +576,7 @@ describe('random forms', () => {
       });
       expect(JSON.stringify(form)).not.toMatch(/Organization|User|bind/);
 
-      const locked = form.questions.filter(({ reask }) => reask === false).map(({ key }) => key);
-      const rules = expected(questions, draft, given, bindings, locked);
-      expect(rules.wronglyLocked).toEqual([]);
+      const rules = expected(questions, draft, given, bindings);
       const page = displayForm({ form, draft });
       expect(page.answers).toEqual(rules.answers as never);
       const shown = page.questions.filter(({ status }) => status === 'shown');
