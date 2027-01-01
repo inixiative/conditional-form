@@ -1,7 +1,7 @@
 import { invariant } from 'es-toolkit';
+import { answerOf } from '../shared/answerOf';
 import { isAnswer } from '../shared/isAnswer';
 import { isOptionValue } from '../shared/isOptionValue';
-import { pickOf } from '../shared/pickOf';
 import type { ComposedQuestion } from '../shared/types';
 import type { ValueType } from '../shared/valueTypes';
 import { validateName } from './validateName';
@@ -14,14 +14,14 @@ export const validateQuestion = (question: ComposedQuestion): void => {
   validateName(key, 'input', input);
   const itemType = type.replace('[]', '') as ValueType;
   for (const option of options) {
-    const pick = pickOf(option);
+    const answer = answerOf(option);
     invariant(
-      isOptionValue(pick),
+      isOptionValue(answer),
       `the option ${option.label} of ${key} needs an id, or text or a number as its value`,
     );
     invariant(
-      isAnswer({ type: itemType, input }, pick),
-      `picking ${option.label} answers ${key} with ${JSON.stringify(pick)}, which is not a ${itemType}`,
+      isAnswer({ type: itemType, input }, answer),
+      `the option ${option.label} answers ${key} with ${JSON.stringify(answer)}, which is not a ${itemType}`,
     );
   }
   invariant(

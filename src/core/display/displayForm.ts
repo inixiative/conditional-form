@@ -1,9 +1,9 @@
 import { readOwnPath } from '@inixiative/json-rules';
 import { set } from 'es-toolkit/compat';
+import { holdsFor } from '../shared/holdsFor';
 import { isEmpty } from '../shared/isEmpty';
 import type { ServedForm } from '../shared/types';
 import { displayQuestion } from './displayQuestion';
-import { holdsFor } from './holdsFor';
 import type { DisplayedForm, Holds } from './types';
 
 export type DisplayFormOptions = {

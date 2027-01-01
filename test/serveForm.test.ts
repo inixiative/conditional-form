@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition } from '@inixiative/json-rules';
-import { type ComposedQuestion, type Question, type ServeFormOptions, serveForm } from '../src';
-import { answered, answerIs, checkbox, choice, organizationIs, text } from './fixtures';
+import {
+  type ComposedQuestion,
+  displayForm,
+  type Question,
+  type ServeFormOptions,
+  serveForm,
+} from '../src';
+import { answered, answerIs, checkbox, choice, organizationIs, several, text } from './fixtures';
 
 const isTier = (value: string) => organizationIs('tier', value);
 const serve = (questions: Question[], organization: Record<string, unknown>) =>
@@ -114,7 +120,7 @@ describe('serveForm', () => {
     expect(form.questions.map(({ required }) => required)).toEqual([true, true]);
   });
 
-  test('of several picks is in the order of the options, as the browser has it', () => {
+  test('of several answers is in the order of the options, as the browser has it', () => {
     const list = { type: 'String[]', input: 'multiSelect', default: ['m', 's'] } as const;
     const sizes = choice('sizes', { s: undefined, m: undefined }, list);
     const first = text('first', { conditions: answerIs('sizes.0', 's') });
@@ -169,14 +175,56 @@ describe('serveForm', () => {
     expect(keysOf([...questions, text('why', { conditions: known })])).toEqual(['a', 'b', 'c']);
   });
 
+  test('settles one of two answers whose keys start alike', () => {
+    const conditions = answered('size.width', { operator: 'greaterThan', path: 'size.height' });
+    const height = text('size.height', { type: 'Int', input: 'number', default: 10 });
+    const width = text('size.width', { type: 'Int', input: 'number' });
+    const [, , why] = serve([height, width, text('why', { conditions })], {}).questions;
+    expect(why?.conditions).toEqual(answered('size.width', { operator: 'greaterThan', value: 10 }));
+  });
+
+  test('sends no rule about a part that the actor or the context does not have', () => {
+    const conditions = {
+      any: [
+        answered('context:Organization.plan', { operator: 'notExists' }),
+        organizationIs('plan.name', 'pro'),
+        answered('name', { operator: 'exists' }),
+      ],
+    };
+    const form = serve([text('name'), text('why', { conditions })], { plan: { seats: 5 } });
+    expect(form.questions[1]?.conditions).toEqual(answered('name', { operator: 'exists' }));
+  });
+
   const lapsed = answered('context:Organization.trialEndsOn', {
     dateOperator: 'before',
     value: '2026-01-01',
   });
   const noTrial = organizationIs('trialEndsOn', '');
+  const ended = text('ended', { default: 'soon' });
+  const hasEnded = answered('ended', { dateOperator: 'before', value: '2026-01-01' });
+  const isLastDay = answered('ended', {
+    dateOperator: 'on',
+    path: 'context:Organization.trialEndsOn',
+  });
+  const isTheirName = answered('context:Organization.trialEndsOn', {
+    operator: 'equals',
+    path: 'name',
+  });
   const guarded: Record<string, [ComposedQuestion, string[]]> = {
     'an untaken branch': [
       text('b', { conditions: { if: noTrial, then: true, else: lapsed } }),
+      ['b'],
+    ],
+    'an untaken branch that reads an answer': [
+      text('b', { conditions: { if: noTrial, then: true, else: hasEnded } }),
+      ['b'],
+    ],
+    'an untaken branch that compares one with the context': [
+      text('b', { conditions: { if: noTrial, then: true, else: isLastDay } }),
+      ['b'],
+    ],
+    'an untaken branch that compares the context with one': [
+      text('b', { conditions: { if: noTrial, then: true, else: isTheirName } }),
       ['b'],
     ],
     'an arm after a true one': [text('b', { conditions: { any: [noTrial, lapsed] } }), ['b']],
@@ -190,7 +238,11 @@ describe('serveForm', () => {
   };
   for (const [name, [question, kept]] of Object.entries(guarded))
     test(`does not run a test the form guards: ${name}`, () => {
-      expect(keysOf([question], { trialEndsOn: '' })).toEqual(kept);
+      expect(keysOf([ended, text('name'), question], { trialEndsOn: '' })).toEqual([
+        'ended',
+        'name',
+        ...kept,
+      ]);
     });
 });
 
@@ -266,6 +318,12 @@ describe('the actor and the context', () => {
     expect(inRegion('CA')).toEqual([employees, text('plan', { conditions: over(50) })]);
     expect(inRegion('NY')).toEqual([employees, text('plan', { conditions: over(100) })]);
     expect(inRegion('NV')).toEqual([employees]);
+  });
+
+  test('are missing as a whole when a part of them is read first', () => {
+    const exists = (field: string) => answered(`context:Account.${field}`, { operator: 'exists' });
+    const conditions = { any: [exists('size.width'), exists('size')] };
+    expect(keysFor([text('a', { conditions })], { context: { Account: {} } })).toEqual([]);
   });
 
   test('are worked out when a field of theirs is missing', () => {
@@ -360,27 +418,45 @@ describe('an option this person cannot have', () => {
     const isSales = answerIs('department', 'sales');
     const conditions = { any: [isLegal, isSales] };
     const [, why] = serve([department, text('why', { conditions })], { tier: 'pro' }).questions;
-    expect(why?.conditions).toEqual(isSales);
+    expect(why?.conditions).toEqual(answered('department', { operator: 'in', value: ['sales'] }));
   });
 
-  test('takes the text of a write-in along', () => {
-    const source = (type: 'String' | 'String[]'): Question[] => [
-      {
-        key: 'source',
-        label: 'Source',
-        type,
-        input: type === 'String' ? 'select' : 'multiSelect',
-        options: [
-          'news',
-          'friend',
-          { value: 'other', label: 'Other', writeIn: true, conditions: isInternal },
-        ],
-      },
-    ];
-    for (const type of ['String', 'String[]'] as const) {
-      expect(keysOf(source(type), { tier: 'internal' })).toEqual(['source', 'sourceWriteIn']);
-      expect(keysOf(source(type), { tier: 'pro' })).toEqual(['source']);
+  test('is not named by a rule that lists it', () => {
+    for (const operator of ['in', 'notIn']) {
+      const conditions = answered('department', { operator, value: ['legal', 'sales'] });
+      const [, why] = serve([department, text('why', { conditions })], { tier: 'pro' }).questions;
+      expect(why?.conditions).toEqual(answered('department', { operator, value: ['sales'] }));
     }
+  });
+
+  test('is not in the answer to a question this person never sees', () => {
+    const teams = choice(
+      'teams',
+      { a: undefined, b: undefined },
+      { ...several, conditions: isInternal },
+    );
+    const team = choice('team', { a: undefined, b: undefined });
+    const conditions = answered('team', { operator: 'notIn', path: 'teams' });
+    const form = serve([teams, team, text('why', { conditions })], { tier: 'pro' });
+    const { questions } = displayForm({ form, draft: { team: 'a' } });
+    expect(questions.filter(({ status }) => status === 'shown').map(({ key }) => key)).toEqual([
+      'team',
+    ]);
+  });
+
+  test('is not taken for one of several whose name has it inside', () => {
+    const options = { sales: isInternal, salesforce: undefined };
+    const teams = choice('teams', options, several);
+    const conditions = answered('teams', { operator: 'contains', value: 'sales' });
+    const questions = [teams, text('why', { conditions })];
+    expect(keysOf(questions, { tier: 'internal' })).toEqual(['teams', 'why']);
+    expect(keysOf(questions, { tier: 'pro' })).toEqual(['teams']);
+  });
+
+  test('does not break a rule about the date it stands for', () => {
+    const when = choice('when', { '2026-05-01': undefined, later: undefined });
+    const conditions = answered('when', { dateOperator: 'before', value: '2026-06-01' });
+    expect(keysOf([when, text('why', { conditions })])).toEqual(['when', 'why']);
   });
 
   test('may leave one, which is then the answer', () => {
@@ -486,14 +562,14 @@ describe('what reaches the browser', () => {
     expect(form).toEqual(JSON.parse(JSON.stringify(form)));
   });
 
-  const picksRestricted = answered('tags', {
+  const hasRestricted = answered('tags', {
     arrayOperator: 'any',
     condition: { field: '$', operator: 'in', path: '$$.context:Organization.restricted' },
   });
   const tags = text('tags', { type: 'String[]' });
 
-  test('is a list, when each pick is compared with it', () => {
-    const form = serve([tags, text('why', { conditions: picksRestricted })], { restricted: ['x'] });
+  test('is a list, when each answer is compared with it', () => {
+    const form = serve([tags, text('why', { conditions: hasRestricted })], { restricted: ['x'] });
     expect(form.questions[1]?.conditions).toEqual(
       answered('tags', {
         arrayOperator: 'any',

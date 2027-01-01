@@ -59,24 +59,20 @@ describe('validateForm', () => {
 
   const refusedAlone: Record<string, [Partial<Question>[], string]> = {
     'the same question twice': [[{}, {}], 'notes is asked twice'],
-    'a write-in with the key of another question': [
-      [{ options: [{ value: 'other', label: 'Other', writeIn: true }] }, { key: 'notesWriteIn' }],
-      'notesWriteIn is asked twice',
-    ],
     'an answer inside another': [
       [{ key: 'rules.max' }, { key: 'rules' }],
       "rules.max is inside another question's",
     ],
     'an option whose id is not of the type': [
       [{ type: 'Int', options: [{ id: 'five', value: 5, label: 'Five' }] }],
-      'picking Five answers notes with "five", which is not a Int',
+      'the option Five answers notes with "five", which is not a Int',
     ],
-    'an option that is not of the type, among several picks': [
+    'an option that is not of the type, among several': [
       [{ type: 'String[]', options: ['a', 3] }],
-      'picking 3 answers notes with 3, which is not a String',
+      'the option 3 answers notes with 3, which is not a String',
     ],
-    'a write-in without a type': [
-      [{ type: undefined, options: [{ value: 'other', label: 'Other', writeIn: true }] }],
+    'a question without a type': [
+      [{ type: undefined, options: ['other'] }],
       'notes has the type undefined',
     ],
     'a key that names the context': [[{ key: 'actor:User' }], 'actor:User is not a key'],
@@ -105,7 +101,7 @@ describe('validateForm', () => {
       [{ type: 'Int[]', default: 5 }],
       'the default of notes, 5, is not a Int[]',
     ],
-    'an option that cannot be picked': [
+    'an option that is no answer': [
       [{ options: [{ label: 'A' } as never] }],
       'the option A of notes needs an id',
     ],

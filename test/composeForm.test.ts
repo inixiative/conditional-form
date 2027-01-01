@@ -114,15 +114,6 @@ describe('composeForm', () => {
     expect(without).not.toHaveProperty('id');
   });
 
-  test('reads which options are write-ins', () => {
-    setModels({ option: { columns: { writeIn: 'takesText' } } });
-    const options = [{ id: 'other', label: 'Other', takesText: true }, audit];
-    const keys = composeForm({ formQuestions: [{ question: { ...team, options } }] }).map(
-      ({ key }) => key,
-    );
-    expect(keys).toEqual(['team', 'teamWriteIn']);
-  });
-
   test('reads options that are plain text', () => {
     const question = { ...team, options: ['Audit', 'Payroll'] };
     expect(composeForm({ formQuestions: [{ question }] })).toEqual(
