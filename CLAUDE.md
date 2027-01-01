@@ -20,7 +20,7 @@ rest. A new field that takes a condition goes in `listConditions`, which every c
 | Step | Who | What runs |
 | --- | --- | --- |
 | Build | an admin, in the browser | Not here yet. Checks the form as it is edited. |
-| Save | the server | `validateForm(composeForm(form))` |
+| Save | the server | `validateForm(composeForm(form), formLens)` |
 | Serve | the server | `serveForm`: one person's form, as JSON |
 | Fill in | that person, in the browser | `displayForm` on every change |
 | Submit | the server | `serveForm` and `displayForm` again, on what was sent |
@@ -97,7 +97,7 @@ was saved, is a draft as it is.
 ## Rules
 
 - **Use json-rules.** Never walk a condition by hand or work a test out here: `listFields`,
-  `bindRule`, `preResolve` and `check` do it. What is missing goes into json-rules.
+  `bindRule`, `preResolve`, `check` and `validateRuleInLens` do it. What is missing goes into json-rules.
   To look at or change each test of a condition, use `mapTests`.
 - **`true` and `false` are conditions.** `conditions`, `required` and `reask` each take either, or a
   rule. Never add a flag beside one, and never treat a rule that came out `false` as anything but

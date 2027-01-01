@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/conditional-form",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Headless conditional forms on @inixiative/json-rules: which questions and options show, what is required, and which answers are sent",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -50,13 +50,13 @@
   },
   "peerDependencies": {
     "@inixiative/globals": "^0.1.0",
-    "@inixiative/json-rules": "^4.19.0"
+    "@inixiative/json-rules": "^4.20.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.2",
-    "@inixiative/config": "^0.5.380",
+    "@inixiative/config": "^0.5.386",
     "@inixiative/globals": "^0.1.1",
-    "@inixiative/json-rules": "^4.19.0",
+    "@inixiative/json-rules": "^4.20.0",
     "@types/bun": "1.4.4",
     "lefthook": "2.1.9",
     "tsup": "8.5.1",
