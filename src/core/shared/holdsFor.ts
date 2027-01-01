@@ -1,6 +1,6 @@
 import { type CheckOptions, type Condition, check } from '@inixiative/json-rules';
 import { attempt } from 'es-toolkit';
-import { mapTests } from '../shared/mapTests';
+import { mapTests } from './mapTests';
 
 /** Whether a condition holds for a record. A test that an answer breaks, such as one of a date that
  *  reads text, fails; the rest of the condition still counts. */

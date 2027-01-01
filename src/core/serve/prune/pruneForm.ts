@@ -1,4 +1,4 @@
-import { type Condition, preResolve } from '@inixiative/json-rules';
+import { type Condition, endpointKey, preResolve } from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
 import { set } from 'es-toolkit/compat';
 import { mapTests } from '../../shared/mapTests';
@@ -6,9 +6,9 @@ import type { ComposedQuestion, ServedForm } from '../../shared/types';
 import { findKnownAnswer } from './findKnownAnswer';
 import { getKnown } from './getKnown';
 import { pruneQuestion } from './pruneQuestion';
+import { resolveByKnown } from './resolveByKnown';
 import { resolveByModel } from './resolveByModel';
 import { resolveByOptions } from './resolveByOptions';
-import { resolveKnown } from './resolveKnown';
 
 type Row = Readonly<Record<string, unknown>>;
 
@@ -31,8 +31,8 @@ export const pruneForm = (
   const known = getKnown(questions, { actor, context });
   const kept: ComposedQuestion[] = [];
   const resolve = (condition: Condition): Condition => {
-    const byModel = mapTests(condition, (test) => resolveByModel(test, questions, known, { now }));
-    const byOptions = mapTests(resolveKnown(byModel, known, { now }), (test) =>
+    const byModel = mapTests(condition, (test) => resolveByModel(test, kept, known, { now }));
+    const byOptions = mapTests(resolveByKnown(byModel, known, { now }), (test) =>
       resolveByOptions(test, kept, { now }),
     );
     // With nothing more known, this puts together what is left.
@@ -41,10 +41,12 @@ export const pruneForm = (
 
   for (const each of questions) {
     const question = pruneQuestion(each, resolve);
-    if (question) kept.push(omit(question, ['model']));
+    if (question) kept.push(question);
+    // What this person never sees has no answer, and so no row.
+    else if (each.model) known[endpointKey({ fieldMap: 'context', model: each.model })] = null;
     const answer = question ? findKnownAnswer(question) : null;
     if (answer !== undefined) set(known, each.key.split('.'), answer);
   }
   // As the browser will have it, so the server works the same form out.
-  return JSON.parse(JSON.stringify({ questions: kept }));
+  return JSON.parse(JSON.stringify({ questions: kept.map((each) => omit(each, ['model'])) }));
 };

@@ -9,7 +9,7 @@ import type { ComposedQuestion } from '../shared/types';
 
 /** A test of the row that answers a question is worked out for each option before the form is sent, so
  *  it can wait for no other answer. */
-export const validateModels = (questions: readonly ComposedQuestion[]): void => {
+export const validatePickedRows = (questions: readonly ComposedQuestion[]): void => {
   questions.forEach(({ key, model, options }, index) => {
     if (model === undefined) return;
     invariant(model && typeof model === 'string', `the model of ${key} must be a name`);
@@ -35,6 +35,10 @@ export const validateModels = (questions: readonly ComposedQuestion[]): void => 
       const rows = endpointKey({ fieldMap: 'context', model });
       const { field, arrayOperator, orderBy, take, skip } = test as Record<string, unknown>;
       const isOfEach = field === rows && arrayOperator && !(orderBy ?? take ?? skip);
+      invariant(
+        isList(type) || !(field === rows && arrayOperator),
+        `${key} takes one pick, so ${question.key} must read ${rows} without an arrayOperator`,
+      );
       invariant(
         !isList(type) || isOfEach,
         `${key} takes several picks, so ${question.key} must read ${rows} with an arrayOperator, and without an order`,

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { type Condition, check } from '@inixiative/json-rules';
+import { attempt } from 'es-toolkit';
 import { get, has, set } from 'es-toolkit/compat';
 import {
   type AnswerValue,
@@ -522,8 +523,15 @@ const expected = (
 ) => {
   const data: Record<string, unknown> = {};
   const record: Record<string, unknown> = {};
-  const holds = (condition: Condition) =>
-    check(condition, { ...given, ...record }, { bindings }) === true;
+  const passes = (test: Condition) =>
+    attempt(() => check(test, { ...given, ...record }, { bindings }))[1] === true;
+  const holds = (condition: Condition): boolean => {
+    const { all, any, if: when, then, else: otherwise = true } = Object(condition);
+    if (all) return all.every(holds);
+    if (any) return any.some(holds);
+    if (when !== undefined) return holds(when) ? holds(then) : holds(otherwise);
+    return passes(condition);
+  };
   const asked: { question: ComposedQuestion; usesDefault: boolean }[] = [];
   for (const question of questions) {
     const { key, type } = question;
@@ -575,6 +583,7 @@ describe('random forms', () => {
       const bindings = { mine: pick(['a', 'c']) };
       const questions: ComposedQuestion[] = [];
       for (let index = 0; index < 8; index++) {
+        const lists = questions.filter(({ type }) => type === 'String[]').map(({ key }) => key);
         const test = (reads: number): Condition =>
           reads === 0 || random() < 0.4
             ? pick([
@@ -588,7 +597,7 @@ describe('random forms', () => {
                   { path: pick(['context:Organization.plan', 'actor:User.role']) },
                   { path: keyOf(Math.floor(random() * reads)) },
                   { bind: 'mine' },
-                  { operator: pick(['in', 'notIn']), path: 'actor:User.picks' },
+                  { operator: pick(['in', 'notIn']), path: pick(['actor:User.picks', ...lists]) },
                 ]),
               });
         const nested = (depth: number, reads = index): Condition => {

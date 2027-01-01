@@ -64,10 +64,10 @@ Prune settles a condition in four steps:
 
 1. **`resolveByModel`** turns a test of the row that answers a question into one of the answer:
    `context:Template.isPro` becomes `templateId in ['t1']`. A question's `model` says whose rows its
-   options are, and an option and its row have the same `id`. It tries each option, so the test can't
-   wait for another answer, and `validateModels` refuses one that does. No row reaches the browser.
+   options are, and an option and its row have the same `id`. It tries each option this person can have,
+   so the test can't wait for another answer, and `validatePickedRows` refuses one that does. No row reaches the browser.
    `resolveByRow` does it for a question that takes one pick, `resolveByRows` for one that takes several.
-2. **`resolveKnown`** settles the tests of what is known. It reads the condition as a whole, so a test
+2. **`resolveByKnown`** settles the tests of what is known. It reads the condition as a whole, so a test
    behind an `if` that doesn't hold is never run. A test of two answers stays while one is still to come.
 3. **`resolveByOptions`** settles a test that comes out the same whichever option is left to pick. So a
    question that waits for a removed option goes too, and a rule that lists it no longer names it.

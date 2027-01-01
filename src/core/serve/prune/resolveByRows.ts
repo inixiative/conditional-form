@@ -1,19 +1,20 @@
 import type { ArrayRule, Condition } from '@inixiative/json-rules';
-import type { OptionRow } from './resolveByModel';
+import type { OptionValue } from '../../shared/types';
+import type { HoldsForPick } from './resolveByModel';
 
 /** A test of every row that was picked, as one of the answers. It keeps its `arrayOperator`, and asks
  *  of each answer whether it is one whose row passes. */
 export const resolveByRows = (
   test: Condition,
   key: string,
-  rows: readonly OptionRow[],
-  holds: (condition: Condition, context: unknown) => boolean,
+  picks: readonly OptionValue[],
+  holdsForPick: HoldsForPick,
 ): Condition => {
   const { field, condition, filter } = test as ArrayRule;
   const resolveEach = (each: Condition): Condition => {
-    const passes = { field, arrayOperator: 'any', condition: each } as Condition;
-    const value = rows.filter(({ row }) => holds(passes, [row ?? {}]));
-    return { field: '$', operator: 'in', value: value.map(({ answer }) => answer) };
+    const ofOneRow = { field, arrayOperator: 'any', condition: each } as Condition;
+    const value = picks.filter((pick) => holdsForPick(ofOneRow, pick));
+    return { field: '$', operator: 'in', value };
   };
   return {
     ...(test as ArrayRule),

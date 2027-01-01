@@ -4,8 +4,9 @@ import { omit } from 'es-toolkit/compat';
 import { mapTests } from '../../shared/mapTests';
 
 /** Settles what it can of a condition with what is known. An answer that is compared with something
- *  waits until that is written in, so a test of two answers may be left for the browser. */
-export const resolveKnown = (
+ *  waits until that is written in. If the other is still to come, the test is left for the browser,
+ *  which has both. */
+export const resolveByKnown = (
   condition: Condition,
   known: Record<string, unknown>,
   options: CheckOptions,
@@ -19,5 +20,5 @@ export const resolveKnown = (
     return test;
   });
   const resolved = preResolve(condition, omit(known, compared), options);
-  return isEqual(resolved, condition) ? resolved : resolveKnown(resolved, known, options);
+  return isEqual(resolved, condition) ? resolved : resolveByKnown(resolved, known, options);
 };

@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition } from '@inixiative/json-rules';
-import { type ComposedQuestion, type Question, type ServeFormOptions, serveForm } from '../src';
+import {
+  type ComposedQuestion,
+  displayForm,
+  type Question,
+  type ServeFormOptions,
+  serveForm,
+} from '../src';
 import { answered, answerIs, checkbox, choice, organizationIs, several, text } from './fixtures';
 
 const isTier = (value: string) => organizationIs('tier', value);
@@ -314,6 +320,12 @@ describe('the actor and the context', () => {
     expect(inRegion('NV')).toEqual([employees]);
   });
 
+  test('are missing as a whole when a part of them is read first', () => {
+    const exists = (field: string) => answered(`context:Account.${field}`, { operator: 'exists' });
+    const conditions = { any: [exists('size.width'), exists('size')] };
+    expect(keysFor([text('a', { conditions })], { context: { Account: {} } })).toEqual([]);
+  });
+
   test('are worked out when a field of theirs is missing', () => {
     const record = Object.freeze({ id: 'u1', team: Object.freeze({}) });
     const isLead = answerIs('actor:User.team.role', 'lead');
@@ -415,6 +427,21 @@ describe('an option this person cannot have', () => {
       const [, why] = serve([department, text('why', { conditions })], { tier: 'pro' }).questions;
       expect(why?.conditions).toEqual(answered('department', { operator, value: ['sales'] }));
     }
+  });
+
+  test('is not in the answer to a question this person never sees', () => {
+    const teams = choice(
+      'teams',
+      { a: undefined, b: undefined },
+      { ...several, conditions: isInternal },
+    );
+    const team = choice('team', { a: undefined, b: undefined });
+    const conditions = answered('team', { operator: 'notIn', path: 'teams' });
+    const form = serve([teams, team, text('why', { conditions })], { tier: 'pro' });
+    const { questions } = displayForm({ form, draft: { team: 'a' } });
+    expect(questions.filter(({ status }) => status === 'shown').map(({ key }) => key)).toEqual([
+      'team',
+    ]);
   });
 
   test('is not taken for one of several whose name has it inside', () => {
