@@ -20,7 +20,7 @@ rest. A new field that takes a condition goes in `listConditions`, which every c
 | Step | Who | What runs |
 | --- | --- | --- |
 | Build | an admin, in the browser | Not here yet. Checks the form as it is edited. |
-| Save | the server | `validateForm(composeForm(form), { maps, models })` |
+| Save | the server | `validateForm(composeForm(form), formLens)` |
 | Serve | the server | `serveForm`: one person's form, as JSON |
 | Fill in | that person, in the browser | `displayForm` on every change |
 | Submit | the server | `serveForm` and `displayForm` again, on what was sent |

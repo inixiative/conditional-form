@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import type { Condition, LensFieldMap } from '@inixiative/json-rules';
-import { type ComposedQuestion, type ReadableModels, validateForm } from '../src';
+import {
+  type Bridge,
+  type Condition,
+  createLens,
+  type LensFieldMap,
+  type LensNarrowing,
+  type ModelNarrowing,
+  recordWithBridgeData,
+  validateNarrowing,
+} from '@inixiative/json-rules';
+import { type ComposedQuestion, questionsToModel, validateForm } from '../src';
 import { answered, choice, answerIs as is, several, text } from './fixtures';
 
 const map: LensFieldMap = {
@@ -37,13 +46,30 @@ const map: LensFieldMap = {
   },
   enums: { Role: ['admin', 'member'] },
 };
-const readable: ReadableModels = {
-  maps: { actor: map, context: map },
-  models: {
-    'actor:User': { omits: ['password'], relations: { team: {} } },
-    'context:Team': {},
-    'context:Template': { isList: true },
-  },
+const supplied = (fieldMap: string, model: string): Bridge => ({
+  endpoints: [
+    { fieldMap: 'form', model: 'Form' },
+    { fieldMap, model },
+  ],
+  cardinality: 'oneToOne',
+});
+const formLens = (questions: readonly ComposedQuestion[]): LensNarrowing => {
+  const form = questionsToModel(questions);
+  return {
+    parent: createLens({
+      maps: { form: form.map, actor: map, context: map },
+      bridges: [...form.bridges, supplied('actor', 'User'), supplied('context', 'Team')],
+      mapName: 'form',
+      model: 'Form',
+    }),
+    root: {
+      relations: {
+        ...form.relations,
+        'actor:User': { omits: ['password'], relations: { team: {} } },
+        'context:Team': {},
+      },
+    },
+  };
 };
 
 const template = choice('templateId', { t1: undefined, t2: undefined }, { model: 'Template' });
@@ -52,7 +78,7 @@ const why = (conditions: Condition) => text('why', { conditions });
 const anyTemplate = (condition: Condition) =>
   answered('context:Template', { arrayOperator: 'any', condition });
 
-describe('validateForm with the models that conditions can read', () => {
+describe('validateForm with a lens over the form', () => {
   const accepted: Record<string, ComposedQuestion[]> = {
     'a field of the actor or the context': [
       why({ all: [is('actor:User.role', 'admin'), is('context:Team.name', 'Blue')] }),
@@ -71,7 +97,8 @@ describe('validateForm with the models that conditions can read', () => {
       }),
     ],
     'dates, lists and bindings': [
-      ...[text('day'), text('days'), text('players')],
+      ...[text('day', { type: 'DateTime' }), text('days', { type: 'DateTime[]' })],
+      text('players', { type: 'String[]' }),
       why({
         any: [
           answered('day', { dateOperator: 'after', value: { ago: { days: 3 } } }),
@@ -90,20 +117,37 @@ describe('validateForm with the models that conditions can read', () => {
       templateIds,
       why(anyTemplate(answered('teamId', { operator: 'equals', path: 'actor:User.teamId' }))),
     ],
-    'a list of rows that no question has as its options': [why(anyTemplate(is('isPro', true)))],
-    'a list of rows that is read from inside another list': [
-      text('days'),
-      why(
-        answered('days', {
-          arrayOperator: 'any',
-          condition: answered('$$.context:Template', { arrayOperator: 'notEmpty' }),
-        }),
-      ),
+    'an answer that this form does not ask for': [
+      text('fit.size'),
+      why({
+        all: [
+          is('elsewhere.size', 'x'),
+          is('fit.color', 'x'),
+          answered('colors', { arrayOperator: 'any', condition: is('$', 'x') }),
+        ],
+      }),
     ],
-    'an answer that this form does not ask for': [why(is('elsewhere.size', 'x'))],
+    'the row of an answer inside an object': [
+      { ...template, key: 'fit.templateId' },
+      why(is('context:Template.isPro', true)),
+    ],
+    'an answer that is an option': [
+      ...[choice('size', { s: undefined }), choice('sizes', { s: undefined }, several)],
+      why({
+        all: [
+          is('size', 's'),
+          answered('sizes', { operator: 'contains', value: 's' }),
+          answered('sizes', { arrayOperator: 'any', condition: is('$', 's') }),
+        ],
+      }),
+    ],
+    'the start of a range': [
+      text('days', { type: 'DateTime[]' }),
+      why(answered('days[0]', { dateOperator: 'after', value: '2027-01-01' })),
+    ],
   };
   for (const [name, questions] of Object.entries(accepted))
-    test(`accepts ${name}`, () => validateForm(questions, readable));
+    test(`accepts ${name}`, () => validateForm(questions, formLens));
 
   const refused: Record<string, [ComposedQuestion[], string]> = {
     'a misspelled field': [
@@ -116,7 +160,35 @@ describe('validateForm with the models that conditions can read', () => {
     ],
     'a field of a list of rows when no question has the model': [
       [text('templateId'), why(is('context:Template.isPro', true))],
-      'compare its rows with an arrayOperator',
+      'context:Template.isPro',
+    ],
+    'a list of rows when no question has the model': [
+      [why(anyTemplate(is('isPro', true)))],
+      'context:Template',
+    ],
+    'one row that is read as a list': [
+      [template, why(is('context:Template[0].isPro', true))],
+      'context:Template[0].isPro',
+    ],
+    'a dot in place of the colon': [[why(is('context.Team.name', 'x'))], 'context.Team.name'],
+    'an answer of another type': [
+      [text('rounds', { type: 'Int' }), why(is('rounds', 'five'))],
+      "'five' does not fit",
+    ],
+    'an answer of another type inside an object': [
+      [text('fit.rounds', { type: 'Int' }), why(is('fit.rounds', 'five'))],
+      "'five' does not fit",
+    ],
+    'an answer that is no option': [
+      [choice('size', { s: undefined }), why(is('size', 'xl'))],
+      "'xl' is not in",
+    ],
+    'an answer that is no option of several': [
+      [
+        choice('sizes', { s: undefined }, several),
+        why(answered('sizes', { operator: 'contains', value: 'xl' })),
+      ],
+      "'xl' is not in",
     ],
     'one record that is read as a list': [
       [why(answered('actor:User', { arrayOperator: 'any', condition: is('role', 'admin') }))],
@@ -155,15 +227,67 @@ describe('validateForm with the models that conditions can read', () => {
   };
   for (const [name, [questions, message]] of Object.entries(refused))
     test(`refuses ${name}`, () => {
-      expect(() => validateForm(questions, readable)).toThrow(message);
+      expect(() => validateForm(questions, formLens)).toThrow(message);
       validateForm(questions);
     });
 });
 
-test('refuses a mistake in what conditions can read', () => {
-  const validateWith = (models: ReadableModels['models']) => () =>
-    validateForm([why(true)], { ...readable, models });
+test('refuses a mistake in the lens', () => {
+  const validateWith = (relations: Record<string, ModelNarrowing>) => () =>
+    validateForm([why(true)], (questions) => ({
+      ...formLens(questions),
+      root: { relations },
+    }));
   expect(validateWith({ 'actor:Usr': {} })).toThrow('actor:Usr');
   expect(validateWith({ 'actor:User': { omits: ['pasword'] } })).toThrow('pasword');
   expect(validateWith({ 'actor:User': { relations: { taem: {} } } })).toThrow('taem');
+});
+
+test('refuses a model that the context does not have, though no condition reads it', () => {
+  const misspelled = { ...template, model: 'Templat' };
+  expect(() => validateForm([misspelled], formLens)).toThrow("'context:Templat' not found");
+});
+
+test('checks the form before it makes the lens', () => {
+  const twins = [template, { ...template, key: 'otherId' }];
+  expect(() => validateForm(twins, formLens)).toThrow('both have the model Template');
+});
+
+test('hides a field of the rows on every form, with or without the question', () => {
+  const withoutTeam = (questions: readonly ComposedQuestion[]): LensNarrowing => ({
+    ...formLens(questions),
+    mapDefaults: { context: { models: { Template: { omits: ['teamId'] } } } },
+  });
+  validateForm([template, why(is('context:Template.isPro', true))], withoutTeam);
+  validateForm([why(true)], withoutTeam);
+  expect(() =>
+    validateForm([template, why(is('context:Template.teamId', 'x'))], withoutTeam),
+  ).toThrow('context:Template.teamId');
+});
+
+describe('questionsToModel', () => {
+  test('joins the rows of an answer, and one of several reads a list', () => {
+    const nested = { ...template, key: 'configuration.venueId', model: 'Team' };
+    const questions = [templateIds, nested];
+    const form = questionsToModel(questions);
+    const lens = createLens({
+      maps: { form: form.map, context: map },
+      bridges: form.bridges,
+      mapName: 'form',
+      model: 'Form',
+    });
+    const rows = {
+      'context:Template': [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
+      'context:Team': [{ id: 't1' }, { id: 't2' }],
+    };
+    const answers = { templateIds: ['t3', 't1'], configuration: { venueId: 't2' } };
+    expect(recordWithBridgeData(lens, 'form:Form', answers, rows)).toEqual({
+      ...answers,
+      'context:Template': [{ id: 't3' }, { id: 't1' }],
+      'context:Team': { id: 't2' },
+    });
+    expect(validateNarrowing({ parent: lens, root: { relations: form.relations } }).errors).toEqual(
+      [],
+    );
+  });
 });

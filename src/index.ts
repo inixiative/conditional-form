@@ -26,5 +26,5 @@ export type {
   ServedForm,
 } from './core/shared/types';
 export { VALUE_TYPES, type ValueType } from './core/shared/valueTypes';
+export { type FormModel, questionsToModel } from './core/validate/questionsToModel';
 export { validateForm } from './core/validate/validateForm';
-export type { ReadableModels } from './core/validate/validateInLens';

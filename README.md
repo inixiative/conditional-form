@@ -211,35 +211,60 @@ With several answers, say how many of them, with an `arrayOperator`:
 - **Compare the row with a value, the actor or the context**, not with another answer: that is refused.
 - **One question for each model.** For two whose options are templates, pass the rows under a second name, such as `BackupTemplate`.
 - **An option without a row**, such as one with a write-in, reads as a row with nothing in it. Without an answer there is no row.
-- **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing. Saving can refuse that: see below.
+- **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing. A lens refuses that when the form is saved: see below.
 
 ## Check a form when it is saved
 
+Write a lens over a form, as [`@inixiative/json-rules`](https://github.com/inixiative/json-rules) has them. It says what conditions can read. One is enough for every form, stored or not.
+
 ```ts
-validateForm(composeForm(form), {
-  maps: { actor: prismaMap, context: prismaMap },
-  models: {
-    'actor:User': { omits: ['password'], relations: { team: {} } },
-    'context:Account': {},
-    'context:Template': { isList: true },
-  },
+// One row that you pass to serveForm, so there is nothing to join on.
+const supplied = (fieldMap: string, model: string): Bridge => ({
+  endpoints: [{ fieldMap: 'form', model: 'Form' }, { fieldMap, model }],
+  cardinality: 'oneToOne',
 });
+
+const formLens = (questions: readonly ComposedQuestion[]): LensNarrowing => {
+  const form = questionsToModel(questions);
+  return {
+    parent: createLens({
+      maps: { form: form.map, actor: prismaMap, context: prismaMap },
+      bridges: [...form.bridges, supplied('actor', 'User'), supplied('context', 'Account')],
+      mapName: 'form',
+      model: 'Form',
+    }),
+    root: {
+      relations: {
+        ...form.relations,
+        'actor:User': { omits: ['password'], relations: { team: {} } },
+        'context:Account': {},
+      },
+    },
+    mapDefaults: { context: { models: { Template: { omits: ['cost'] } } } },
+  };
+};
+
+validateForm(composeForm(form), formLens);
 ```
 
-The second argument says what conditions can read, so that a misspelled name is refused when the form is saved. Without it, such a name reads as no value.
+`questionsToModel` gives the part that the questions decide:
 
-- **`maps`** are your field maps, the ones [`@inixiative/json-rules`](https://github.com/inixiative/json-rules) reads. When you pass rows under a second name, such as `BackupTemplate`, add that name to the map.
-- **`models`** are the ones you pass to `serveForm`, by the names conditions use. For each, `relations` are the related rows you load on it, `omits` are fields to keep out of conditions (or `picks` the only ones to allow), and `isList` says that you pass a list of rows.
+- **`map`** has the model `Form`, with the answers as columns of their types. What an answer can be is its options.
+- **`bridges`** join the rows of an answer on its ids: `templateId` with the `id` of `Template`. One answer reads one row, and several read a list.
+- **`relations`** turn those on.
 
-Given those, it refuses:
+The rest is yours. Turn on the related rows you load with `relations`, and keep fields out with `omits`. For the rows of an answer do that in `mapDefaults`, as not every form asks for them. When you pass rows under a second name, such as `BackupTemplate`, add that name to the map.
 
-- **A name of the actor or the context that doesn't exist**: `context:Account.regoin`, a model you don't pass, or a related row you don't load.
-- **A value that can't be right**: a role that doesn't exist, or text for a number. One that comes from a binding isn't checked.
-- **A list of rows that is read as one**: `context:Template.isPro` when no question has that `model`, `context:Template[0]`, or `exists` on the list. Use an `arrayOperator`.
+A condition is then refused when it reads:
+
+- **A name that doesn't exist**: `context:Account.regoin`, a `model` that isn't in the map, or a related row you don't load.
+- **A value that can't be right**: a role or an option that doesn't exist, or text for a number. One that comes from a binding isn't checked.
+- **Several rows as one**, or one as several: with several answers it needs an `arrayOperator`.
+- **Rows that no question has as its options.** Read them from a row you pass: `context:Account.templates`.
 
 A misspelled answer is not refused, as a condition can read a question this form doesn't ask.
 
-It needs no bindings. `serveForm` runs it too, without the names, and in both places it refuses:
+It needs no bindings. `serveForm` runs it too, without the lens, and in both places it refuses:
 
 - **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
 - **Two questions with one key**, or a key inside another's.
