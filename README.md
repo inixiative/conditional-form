@@ -264,6 +264,8 @@ A condition is then refused when it reads:
 
 A misspelled answer is not refused, as a condition can read a question this form doesn't ask.
 
+For a question with options, write the whole option: a test of part of one, such as `startsWith`, is refused. Use `in` with the ones you mean.
+
 It needs no bindings. `serveForm` runs it too, without the lens, and in both places it refuses:
 
 - **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
