@@ -102,7 +102,7 @@ describe('validateForm with a lens over the form', () => {
       why({
         any: [
           answered('day', { dateOperator: 'after', value: { ago: { days: 3 } } }),
-          answered('days', { arrayOperator: 'atLeast', count: 2 }),
+          answered('days', { arrayOperator: 'atLeast', count: 2, condition: true }),
           answered('players[0]', { operator: 'exists' }),
           answered('actor:User.role', { operator: 'in', bind: 'roles' }),
         ],
