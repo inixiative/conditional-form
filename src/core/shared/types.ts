@@ -20,8 +20,8 @@ export type Id = string | number;
 
 export type OptionValue = string | number;
 
-/** Picking an option answers with its `id`. One without an `id` answers with its `value`. */
-export type OptionPick =
+/** An option has an `id`, or a `value` in place of one. */
+export type IdOrValue =
   | {
       id: Id;
       /** What the option stands for, for you to look up by its `id`. */
@@ -29,7 +29,7 @@ export type OptionPick =
     }
   | { id?: undefined; value: OptionValue };
 
-export type ComposedOption = OptionPick & {
+export type ComposedOption = IdOrValue & {
   label: string;
   description?: string;
   /** When the option is offered; `true` for always. */

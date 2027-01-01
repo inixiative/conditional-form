@@ -1,9 +1,9 @@
 import type { Condition } from '@inixiative/json-rules';
 import type { Input } from '../shared/inputs';
-import type { AnswerValue, Id, OptionPick, OptionValue } from '../shared/types';
+import type { AnswerValue, Id, IdOrValue, OptionValue } from '../shared/types';
 import type { ValueType } from '../shared/valueTypes';
 
-export type Option = OptionPick & {
+export type Option = IdOrValue & {
   label: string;
   description?: string | null;
   /** When the option is offered. Absent: always. */
@@ -23,7 +23,7 @@ export type Question = {
   input: Input;
   label: string;
   description?: string | null;
-  /** The model whose rows are the options, matched by `id`. Conditions read the row that was picked:
+  /** The model whose rows are the options, matched by `id`. Conditions read the row of the answer:
    *  `context:Template.isPro` for `Template`. */
   model?: string | null;
   /** When the question applies. Absent: always. */
@@ -34,7 +34,7 @@ export type Question = {
   default?: AnswerValue | null;
   /** When to ask even though there is an answer already; `true` for always. Absent: never. */
   reask?: Condition | null;
-  /** What can be picked, in order; plain text or a number is its own label. Absent or empty: the
+  /** What the question can be answered with, in order; plain text or a number is its own label. Absent or empty: the
    *  answer is typed in. */
   options?: readonly (Option | OptionValue)[] | null;
 };

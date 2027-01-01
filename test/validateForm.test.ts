@@ -65,11 +65,11 @@ describe('validateForm', () => {
     ],
     'an option whose id is not of the type': [
       [{ type: 'Int', options: [{ id: 'five', value: 5, label: 'Five' }] }],
-      'picking Five answers notes with "five", which is not a Int',
+      'the option Five answers notes with "five", which is not a Int',
     ],
-    'an option that is not of the type, among several picks': [
+    'an option that is not of the type, among several': [
       [{ type: 'String[]', options: ['a', 3] }],
-      'picking 3 answers notes with 3, which is not a String',
+      'the option 3 answers notes with 3, which is not a String',
     ],
     'a question without a type': [
       [{ type: undefined, options: ['other'] }],
@@ -101,7 +101,7 @@ describe('validateForm', () => {
       [{ type: 'Int[]', default: 5 }],
       'the default of notes, 5, is not a Int[]',
     ],
-    'an option that cannot be picked': [
+    'an option that is no answer': [
       [{ options: [{ label: 'A' } as never] }],
       'the option A of notes needs an id',
     ],

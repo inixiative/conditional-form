@@ -3,12 +3,12 @@ import type {
   AnswerValue,
   ComposedOption,
   ComposedQuestion,
+  IdOrValue,
   JsonValue,
-  OptionPick,
 } from '../shared/types';
 
 /** An option on display: its conditions have done their work. */
-export type DisplayedOption = OptionPick & Pick<ComposedOption, 'label' | 'description'>;
+export type DisplayedOption = IdOrValue & Pick<ComposedOption, 'label' | 'description'>;
 
 export type IssueCode = 'required' | 'invalidType' | 'invalidRange';
 

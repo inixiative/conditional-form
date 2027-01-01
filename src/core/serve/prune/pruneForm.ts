@@ -16,7 +16,7 @@ export type PruneFormOptions = {
   /** Who fills the form in. Conditions read `actor:User.role`. */
   actor?: { model: string; record: Record<string, unknown> };
   /** Where the form is shown, or anything else, by model. Conditions read `context:Account.region`.
-   *  A list holds the rows a question picks from, by `id`. */
+   *  A list holds the rows that are a question's options, by `id`. */
   context?: Readonly<Record<string, Row | readonly Row[]>>;
   /** Defaults to the current time. */
   now?: Date;

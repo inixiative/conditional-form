@@ -9,13 +9,16 @@ import type { ComposedQuestion } from '../shared/types';
 
 /** A test of the row that answers a question is worked out for each option before the form is sent, so
  *  it can wait for no other answer. */
-export const validatePickedRows = (questions: readonly ComposedQuestion[]): void => {
+export const validateQuestionModels = (questions: readonly ComposedQuestion[]): void => {
   questions.forEach(({ key, model, options }, index) => {
     if (model === undefined) return;
     invariant(model && typeof model === 'string', `the model of ${key} must be a name`);
-    invariant(options?.length, `${key} picks a ${model}, so it needs options`);
+    invariant(options?.length, `${key} has the model ${model}, so it needs options`);
     const twin = questions.slice(0, index).find((each) => each.model === model);
-    invariant(!twin, `${twin?.key} and ${key} both pick a ${model}; give one a name of its own`);
+    invariant(
+      !twin,
+      `${twin?.key} and ${key} both have the model ${model}; give one a name of its own`,
+    );
   });
 
   for (const question of questions) {
@@ -30,18 +33,18 @@ export const validatePickedRows = (questions: readonly ComposedQuestion[]): void
       );
       invariant(
         !other,
-        `${question.key} compares the ${model} picked in ${key} with the answer to ${other?.key}; compare it with a value, the actor or the context`,
+        `${question.key} compares the ${model} of ${key} with the answer to ${other?.key}; compare it with a value, the actor or the context`,
       );
       const rows = endpointKey({ fieldMap: 'context', model });
       const { field, arrayOperator, orderBy, take, skip } = test as Record<string, unknown>;
       const isOfEach = field === rows && arrayOperator && !(orderBy ?? take ?? skip);
       invariant(
         isList(type) || !(field === rows && arrayOperator),
-        `${key} takes one pick, so ${question.key} must read ${rows} without an arrayOperator`,
+        `${key} takes one answer, so ${question.key} must read ${rows} without an arrayOperator`,
       );
       invariant(
         !isList(type) || isOfEach,
-        `${key} takes several picks, so ${question.key} must read ${rows} with an arrayOperator, and without an order`,
+        `${key} takes several answers, so ${question.key} must read ${rows} with an arrayOperator, and without an order`,
       );
       return test;
     };

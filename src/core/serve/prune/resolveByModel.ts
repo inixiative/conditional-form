@@ -9,8 +9,8 @@ import { resolveByRows } from './resolveByRows';
 
 type Row = Readonly<Record<string, unknown>>;
 
-/** Whether a condition holds with the row of this pick, or with no pick. */
-export type HoldsForPick = (condition: Condition, pick?: OptionValue) => boolean;
+/** Whether a condition holds with the row of this answer, or without an answer. */
+export type HoldsForAnswer = (condition: Condition, answer?: OptionValue) => boolean;
 
 /** Turns a test of the row that answers a question into one of the answer, which is all the browser
  *  has: `context:Template.isPro` becomes `templateId in ['t1']`. Only the options this person can have
@@ -27,14 +27,14 @@ export const resolveByModel = (
   const field = endpointKey({ fieldMap: 'context', model });
   const rows = [known[field] ?? []].flat() as Row[];
   const rowsById = new Map(rows.map((row) => [String(row.id), row]));
-  const holdsForPick: HoldsForPick = (condition, pick) => {
-    const row = pick === undefined ? undefined : (rowsById.get(String(pick)) ?? {});
+  const holdsForAnswer: HoldsForAnswer = (condition, answer) => {
+    const row = answer === undefined ? undefined : (rowsById.get(String(answer)) ?? {});
     return holdsFor(condition, { ...known, [field]: isList(type) ? [row] : row }, checkOptions);
   };
   return (isList(type) ? resolveByRows : resolveByRow)(
     test,
     key,
     options.map(answerOf),
-    holdsForPick,
+    holdsForAnswer,
   );
 };

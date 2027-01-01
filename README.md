@@ -16,7 +16,7 @@ A form is a list of questions in order, and **a question reads only the ones abo
 | `form` | the bucket | `formQuestions` |
 | `formQuestion` | a question on this form | `id`, `question`, `position`, `conditions`, `required`, `default`, `reask` |
 | `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `model`, `conditions`, `options` |
-| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions` |
+| `option` | what a question can be answered with | `id`, `value`, `label`, `description`, `position`, `conditions` |
 
 ```ts
 import { composeForm } from '@inixiative/conditional-form';
@@ -92,7 +92,7 @@ const questions = composeFreeForm([
 ```
 
 - **`key`** is where the answer goes, such as `configuration.rounds`. Conditions read it by the same name.
-- **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that, and it must be of the question's type: with text ids the question is a `String`, even when the values are numbers.
+- **An option answers with its `id`**, or with its `value` when it has none. Conditions compare with that, and it must be of the question's type: with text ids the question is a `String`, even when the values are numbers.
 - **`required`, `default` and `reask`** work here too.
 
 ## Serve one person's form
@@ -113,7 +113,7 @@ A condition can read three things:
 | `rounds` | The answer to a question above |
 | `actor:User.role` | Who fills the form in |
 | `context:Account.region` | Where the form is shown, or anything else you pass, by model |
-| `context:Template.isPro` | The row that was picked, in a question whose options are your templates |
+| `context:Template.isPro` | The row of the answer, in a question whose options are your templates |
 
 `{ bind: 'regions' }` in place of a `value` takes it from `bindings`, as in `check()` of [`@inixiative/json-rules`](https://github.com/inixiative/json-rules).
 
@@ -140,7 +140,7 @@ What those decide is worked out on the server, and only questions are sent. So o
 
 It takes four steps, each in its own place: compose, bind, validate, prune.
 
-### Ask about the row that was picked
+### Ask about the row of an answer
 
 When the options of a question are rows of yours, name their `model` on the question, and pass the rows in the context. An option and its row have the same `id`.
 
@@ -161,7 +161,7 @@ The questions below can then read the row:
 { field: 'context:Template.team', operator: 'equals', path: 'actor:User.team' }
 ```
 
-With several picks, say how many of them, with an `arrayOperator`:
+With several answers, say how many of them, with an `arrayOperator`:
 
 ```ts
 { field: 'context:Template', arrayOperator: 'all',
@@ -170,8 +170,8 @@ With several picks, say how many of them, with an `arrayOperator`:
 
 - **No row is sent.** The server tries each option, and the browser gets `{ field: 'templateId', operator: 'in', value: ['t1', 't3'] }`.
 - **Compare the row with a value, the actor or the context**, not with another answer: that is refused.
-- **One question for each model.** For two that pick a template, pass the rows under a second name, such as `BackupTemplate`.
-- **An option without a row** reads as a row with nothing in it. Without a pick there is no row.
+- **One question for each model.** For two whose options are templates, pass the rows under a second name, such as `BackupTemplate`.
+- **An option without a row** reads as a row with nothing in it. Without an answer there is no row.
 - **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing.
 
 ## Check a form when it is saved
@@ -185,7 +185,7 @@ It needs no bindings, and `serveForm` runs it too. It refuses:
 - **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
 - **Two questions with one key**, or a key inside another's.
 - **A condition on what is only around a question**: `configuration`, where the question is `configuration.rounds`.
-- **A test of a picked row that also reads another answer.** With several picks it needs an `arrayOperator`, and with one pick it can't have one.
+- **A test of an answer's row that also reads another answer.** With several answers it needs an `arrayOperator`, and with one it can't have one.
 - **A question that is wrong by itself**: no label, a type or an input that doesn't exist, an option or a default of another type.
 
 ## Display it
@@ -194,20 +194,20 @@ It needs no bindings, and `serveForm` runs it too. It refuses:
 const { questions, data, issues, valid } = displayForm({ form: served, draft });
 ```
 
-Call it on every change. **`draft`** is what was entered, hidden questions included. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`data`** is what to send. `answerOf(option)` is what goes in the draft when an option is picked.
+Call it on every change. **`draft`** is what was entered, hidden questions included. Draw the questions whose `status` is `shown`, with the `options` each one has now. **`data`** is what to send. `answerOf(option)` is what goes in the draft when an option is chosen.
 
 **`draft` and `data` have one shape**: each answer sits where its key says, so `configuration.rounds` is `{ configuration: { rounds: 5 } }`. What you saved can be the next draft as it is.
 
 | Case | Result |
 | --- | --- |
 | A question hides | Its answer stays in the draft and is not sent. It is back when the question is. |
-| One option left, pick one | Not drawn, and that option is sent (`status: 'automatic'`). |
+| One option left, of a question that takes one answer | Not drawn, and that option is sent (`status: 'automatic'`). |
 | A `default` | Not drawn, and the default is sent, whatever the page sends (`status: 'automatic'`). |
 | A `default` while its `reask` holds | Drawn, filled in with the default, and what is entered is sent. Sent as `null` if it was cleared. |
 | A `default` that isn't offered now | Not used: the question is asked. |
 | No options left | Hidden, and nothing is sent. |
-| One option left, pick several | Shown: ticking it is still a yes or no. |
-| A pick that is no longer offered | The default is the answer, or nothing without one. The pick returns if the option does. |
+| One option left, of a question that takes several | Shown: ticking it is still a yes or no. |
+| An answer that is no longer offered | The default is the answer, or nothing without one. The answer returns if the option does. |
 | `Boolean` | When required, it must be true. |
 | A range with one end, or the wrong way round | Not sent, and reported as `invalidRange`. |
 | A test that an answer breaks, such as one of a date that reads text | That test fails. The rest of the condition still counts. |

@@ -70,7 +70,7 @@ describe('displayForm', () => {
     expect(form).toMatchObject({ data: { country: 'JP' }, valid: true });
   });
 
-  test('treats a pick that is no longer offered as unanswered', () => {
+  test('treats an answer that is no longer offered as unanswered', () => {
     const questions = [
       checkbox('tall'),
       choice('size', { s: undefined, m: undefined, l: answerIs('tall', true) }, { required: true }),
@@ -183,7 +183,7 @@ describe('displayForm', () => {
     expect([noteShows(null), noteShows(9, null)]).toEqual([false, false]);
   });
 
-  test('takes ids as keys, and stops counting a pick once its question hides', () => {
+  test('takes ids as keys, and stops counting an answer once its question hides', () => {
     const [role, tools] = ['0113064c-ad6f-4465-b545', '45873296-8f7f-40d5-bbf0'];
     const questions = [
       choice(role, { admin: undefined, buyer: undefined }),
@@ -211,7 +211,7 @@ describe('displayForm', () => {
     });
   });
 
-  test('picks an option by its id, and by its value when it has none', () => {
+  test('answers with the id of an option, and with its value when it has none', () => {
     const plan = text('plan', {
       input: 'select',
       options: [
@@ -220,10 +220,10 @@ describe('displayForm', () => {
       ],
     });
     const questions = [plan, text('why', { conditions: answerIs('plan', 'opt-1') })];
-    const pick = (value: unknown) => display(questions, { plan: value, why: 'x' }).data;
-    expect(pick('opt-1')).toEqual({ plan: 'opt-1', why: 'x' });
-    expect(pick('none')).toEqual({ plan: 'none' });
-    expect(pick(5)).toEqual({});
+    const answerWith = (value: unknown) => display(questions, { plan: value, why: 'x' }).data;
+    expect(answerWith('opt-1')).toEqual({ plan: 'opt-1', why: 'x' });
+    expect(answerWith('none')).toEqual({ plan: 'none' });
+    expect(answerWith(5)).toEqual({});
   });
 
   const breaking: Record<string, [Condition, unknown]> = {
@@ -332,7 +332,7 @@ describe('displayForm', () => {
       ).toBe('hidden');
     });
 
-    test('is the answer while the pick is not offered, and the pick comes back', () => {
+    test('is the answer while the one entered is not offered, and that one comes back', () => {
       const isInEu = answerIs('region', 'eu');
       const asked = { default: 'post', reask: true };
       const shipping = choice('ship', { post: undefined, rail: isInEu, air: undefined }, asked);
@@ -353,7 +353,7 @@ describe('displayForm', () => {
         });
     });
 
-    test('is the answer once none of several picks is offered', () => {
+    test('is the answer once none of several is offered', () => {
       const asked = { ...several, default: ['a'], reask: true };
       const is = (key: string) => answerIs(key, true);
       const toppings = choice('of', { a: undefined, b: is('hasB'), c: is('hasC') }, asked);
@@ -409,13 +409,13 @@ describe('displayForm', () => {
     expect(displayForm({ form, draft, now }).data).toEqual({ day: '2020-01-01' });
   });
 
-  test('reads the picks of a list one by one', () => {
+  test('reads the answers of a list one by one', () => {
     const isB = { field: '$', operator: 'equals', value: 'b' };
-    const conditions = answered('picks', { arrayOperator: 'any', condition: isB });
-    const picks = choice('picks', { a: undefined, b: undefined }, several);
-    const questions = [picks, text('why', { conditions })];
-    expect(questionIn(display(questions, { picks: ['a', 'b'] }), 'why').status).toBe('shown');
-    expect(questionIn(display(questions, { picks: ['a'] }), 'why').status).toBe('hidden');
+    const conditions = answered('teams', { arrayOperator: 'any', condition: isB });
+    const teams = choice('teams', { a: undefined, b: undefined }, several);
+    const questions = [teams, text('why', { conditions })];
+    expect(questionIn(display(questions, { teams: ['a', 'b'] }), 'why').status).toBe('shown');
+    expect(questionIn(display(questions, { teams: ['a'] }), 'why').status).toBe('hidden');
   });
 
   test('puts an answer where its key says, for conditions and for the record', () => {
@@ -513,37 +513,37 @@ describe('random forms', () => {
   test('match the rules written out plainly, and the server agrees from the data alone', () => {
     for (let seed = 1; seed <= 400; seed++) {
       const random = seeded(seed);
-      const pick = <T>(values: readonly T[]): T =>
+      const oneOf = <T>(values: readonly T[]): T =>
         values[Math.floor(random() * values.length)] as T;
-      const organization = { tier: pick(['free', 'pro']), plan: pick(['a', 'b', 'z', null]) };
-      const user = { role: pick(['a', 'b']), picks: pick([[], ['a'], ['b', 'c']]) };
-      const bindings = { mine: pick(['a', 'c']) };
+      const organization = { tier: oneOf(['free', 'pro']), plan: oneOf(['a', 'b', 'z', null]) };
+      const user = { role: oneOf(['a', 'b']), teams: oneOf([[], ['a'], ['b', 'c']]) };
+      const bindings = { mine: oneOf(['a', 'c']) };
       const questions: ComposedQuestion[] = [];
       for (let index = 0; index < 8; index++) {
         const lists = questions.filter(({ type }) => type === 'String[]').map(({ key }) => key);
         const test = (reads: number): Condition =>
           reads === 0 || random() < 0.4
-            ? pick([
-                organizationIs('tier', pick(['free', 'pro'])),
+            ? oneOf([
+                organizationIs('tier', oneOf(['free', 'pro'])),
                 answered('actor:User.role', { operator: 'equals', bind: 'mine' }),
               ])
             : answered(keyOf(Math.floor(random() * reads)), {
-                operator: pick(['equals', 'notEquals', 'contains']),
-                ...pick([
-                  { value: pick(['a', 'b']) },
-                  { path: pick(['context:Organization.plan', 'actor:User.role']) },
+                operator: oneOf(['equals', 'notEquals', 'contains']),
+                ...oneOf([
+                  { value: oneOf(['a', 'b']) },
+                  { path: oneOf(['context:Organization.plan', 'actor:User.role']) },
                   { path: keyOf(Math.floor(random() * reads)) },
                   { bind: 'mine' },
-                  { operator: pick(['in', 'notIn']), path: pick(['actor:User.picks', ...lists]) },
+                  { operator: oneOf(['in', 'notIn']), path: oneOf(['actor:User.teams', ...lists]) },
                 ]),
               });
         const nested = (depth: number, reads = index): Condition => {
           if (depth === 0 || random() < 0.4) return test(reads);
           const arm = () => nested(depth - 1, reads);
-          return pick<() => Condition>([
+          return oneOf<() => Condition>([
             () => ({ all: [arm(), arm()] }),
             () => ({ any: [arm(), arm()] }),
-            () => ({ [pick(['all', 'any'])]: [] }) as unknown as Condition,
+            () => ({ [oneOf(['all', 'any'])]: [] }) as unknown as Condition,
             () => ({ if: arm(), then: arm() }),
             () => ({ if: arm(), then: arm(), else: arm() }),
           ])();
@@ -561,11 +561,11 @@ describe('random forms', () => {
         const withDefault = (question: ComposedQuestion, value: AnswerValue) =>
           random() < 0.4 ? { ...question, default: value } : question;
         questions.push(
-          pick([
-            withDefault(text(id, rest), pick(['a', 'b'])),
-            withDefault(checkbox(id, rest), pick([true, false])),
-            withDefault(choice(id, options, rest), pick(['a', 'b'])),
-            withDefault(choice(id, options, { ...rest, ...several }), pick([['a'], ['b', 'a']])),
+          oneOf([
+            withDefault(text(id, rest), oneOf(['a', 'b'])),
+            withDefault(checkbox(id, rest), oneOf([true, false])),
+            withDefault(choice(id, options, rest), oneOf(['a', 'b'])),
+            withDefault(choice(id, options, { ...rest, ...several }), oneOf([['a'], ['b', 'a']])),
           ]),
         );
       }
@@ -576,7 +576,7 @@ describe('random forms', () => {
           key,
           type === 'String[]'
             ? ['a', 'b', 'c'].filter(() => random() < 0.5)
-            : pick<unknown>(type === 'Boolean' ? [true, false, null] : ['a', 'b', 'c', null]),
+            : oneOf<unknown>(type === 'Boolean' ? [true, false, null] : ['a', 'b', 'c', null]),
         );
 
       const given = { 'context:Organization': organization, 'actor:User': user };

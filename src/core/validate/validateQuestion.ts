@@ -14,14 +14,14 @@ export const validateQuestion = (question: ComposedQuestion): void => {
   validateName(key, 'input', input);
   const itemType = type.replace('[]', '') as ValueType;
   for (const option of options) {
-    const pick = answerOf(option);
+    const answer = answerOf(option);
     invariant(
-      isOptionValue(pick),
+      isOptionValue(answer),
       `the option ${option.label} of ${key} needs an id, or text or a number as its value`,
     );
     invariant(
-      isAnswer({ type: itemType, input }, pick),
-      `picking ${option.label} answers ${key} with ${JSON.stringify(pick)}, which is not a ${itemType}`,
+      isAnswer({ type: itemType, input }, answer),
+      `the option ${option.label} answers ${key} with ${JSON.stringify(answer)}, which is not a ${itemType}`,
     );
   }
   invariant(
