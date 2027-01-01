@@ -66,6 +66,7 @@ Prune settles a condition in four steps:
    `context:Template.isPro` becomes `templateId in ['t1']`. A question's `model` says whose rows its
    options are, and an option and its row have the same `id`. It tries each option, so the test can't
    wait for another answer, and `validateModels` refuses one that does. No row reaches the browser.
+   `resolveByRow` does it for a question that takes one pick, `resolveByRows` for one that takes several.
 2. **`resolveKnown`** settles the tests of what is known. It reads the condition as a whole, so a test
    behind an `if` that doesn't hold is never run. A test of two answers stays while one is still to come.
 3. **`resolveByOptions`** settles a test that comes out the same whichever option is left to pick. So a

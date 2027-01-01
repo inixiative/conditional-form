@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition } from '@inixiative/json-rules';
 import { type ComposedQuestion, type Question, type ServeFormOptions, serveForm } from '../src';
-import { answered, answerIs, checkbox, choice, organizationIs, text } from './fixtures';
+import { answered, answerIs, checkbox, choice, organizationIs, several, text } from './fixtures';
 
 const isTier = (value: string) => organizationIs('tier', value);
 const serve = (questions: Question[], organization: Record<string, unknown>) =>
@@ -415,6 +415,15 @@ describe('an option this person cannot have', () => {
       const [, why] = serve([department, text('why', { conditions })], { tier: 'pro' }).questions;
       expect(why?.conditions).toEqual(answered('department', { operator, value: ['sales'] }));
     }
+  });
+
+  test('is not taken for one of several whose name has it inside', () => {
+    const options = { sales: isInternal, salesforce: undefined };
+    const teams = choice('teams', options, several);
+    const conditions = answered('teams', { operator: 'contains', value: 'sales' });
+    const questions = [teams, text('why', { conditions })];
+    expect(keysOf(questions, { tier: 'internal' })).toEqual(['teams', 'why']);
+    expect(keysOf(questions, { tier: 'pro' })).toEqual(['teams']);
   });
 
   test('does not break a rule about the date it stands for', () => {

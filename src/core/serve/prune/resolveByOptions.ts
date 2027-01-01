@@ -1,6 +1,7 @@
 import { type CheckOptions, type Condition, check, listFields } from '@inixiative/json-rules';
 import { attempt, intersection, uniq } from 'es-toolkit';
 import { answerOf } from '../../shared/answerOf';
+import { isList } from '../../shared/isList';
 import type { ComposedQuestion } from '../../shared/types';
 import { answersToRecord } from './answersToRecord';
 
@@ -12,12 +13,12 @@ export const resolveByOptions = (
   checkOptions: CheckOptions,
 ): Condition => {
   const node = test as { field?: unknown; operator?: unknown; value?: unknown };
-  const { key, type, options } = questions.find((each) => each.key === node.field) ?? {};
-  if (!key || !options || listFields(test).length > 1) return test;
-  const isList = type?.endsWith('[]');
+  const question = questions.find((each) => each.key === node.field);
+  if (!question?.options || listFields(test).length > 1) return test;
+  const { key, type, options } = question;
   // Of a list, only these ask each pick by itself.
-  if (isList && !['contains', 'notContains'].includes(String(node.operator))) return test;
-  const answers = options.map(answerOf).map((pick) => (isList ? [pick] : pick));
+  if (isList(type) && !['contains', 'notContains'].includes(String(node.operator))) return test;
+  const answers = options.map(answerOf).map((pick) => (isList(type) ? [pick] : pick));
   // A pick that breaks the test fails it, as it does in the browser.
   const results = [undefined, ...answers].map(
     (answer) =>

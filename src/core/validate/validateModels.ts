@@ -1,5 +1,6 @@
 import { type Condition, endpointKey, listFields } from '@inixiative/json-rules';
 import { invariant } from 'es-toolkit';
+import { isList } from '../shared/isList';
 import { isWithin } from '../shared/isWithin';
 import { listConditions } from '../shared/listConditions';
 import { mapTests } from '../shared/mapTests';
@@ -35,7 +36,7 @@ export const validateModels = (questions: readonly ComposedQuestion[]): void => 
       const { field, arrayOperator, orderBy, take, skip } = test as Record<string, unknown>;
       const isOfEach = field === rows && arrayOperator && !(orderBy ?? take ?? skip);
       invariant(
-        !type.endsWith('[]') || isOfEach,
+        !isList(type) || isOfEach,
         `${key} takes several picks, so ${question.key} must read ${rows} with an arrayOperator, and without an order`,
       );
       return test;

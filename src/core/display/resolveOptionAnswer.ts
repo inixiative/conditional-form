@@ -1,4 +1,5 @@
 import { answerOf } from '../shared/answerOf';
+import { isList } from '../shared/isList';
 import type { ComposedQuestion } from '../shared/types';
 import type { DisplayedOption, ResolvedAnswer } from './types';
 
@@ -10,7 +11,7 @@ export const resolveOptionAnswer = (
 ): ResolvedAnswer => {
   const picks = options.map(answerOf);
   if (picks.length === 0) return { status: 'hidden', value: undefined, options };
-  if (type.endsWith('[]')) {
+  if (isList(type)) {
     const picked = new Set<unknown>(Array.isArray(draft) ? draft : []);
     return { status: 'shown', value: picks.filter((pick) => picked.has(pick)), options };
   }

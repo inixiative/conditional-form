@@ -1,5 +1,6 @@
 import { invariant } from 'es-toolkit';
 import { answerOf } from '../shared/answerOf';
+import { isList } from '../shared/isList';
 import { isOptionValue } from '../shared/isOptionValue';
 import type { ComposedQuestion } from '../shared/types';
 import { composeQuestion } from './composeQuestion';
@@ -12,16 +13,16 @@ export const composeWriteIn = ({ key, type, label, options }: Question): Compose
   );
   const [first] = writeIns;
   if (!first) return [];
-  const isList = type?.endsWith('[]');
+  const isSeveral = type !== undefined && isList(type);
   const isOnlyOne = writeIns.length === 1;
-  invariant(isOnlyOne || !isList, `${key} takes several picks, so one option can be a write-in`);
+  invariant(isOnlyOne || !isSeveral, `${key} takes several picks, so one option can be a write-in`);
   return [
     composeQuestion({
       key: `${key}WriteIn`,
       type: 'String',
       input: 'text',
       label: isOnlyOne ? first.label : label,
-      conditions: isList
+      conditions: isSeveral
         ? { field: key, operator: 'contains', value: answerOf(first) }
         : { field: key, operator: 'in', value: writeIns.map(answerOf) },
       required: true,

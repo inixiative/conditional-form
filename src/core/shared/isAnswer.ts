@@ -1,4 +1,5 @@
 import type { Input } from './inputs';
+import { isList } from './isList';
 import { isRealDate } from './isRealDate';
 import { isRealDateTime } from './isRealDateTime';
 import type { AnswerValue } from './types';
@@ -20,7 +21,7 @@ export const isAnswer = (
   value: unknown,
 ): value is AnswerValue => {
   const isOne = IS_ONE[type.replace('[]', '')] as (value: unknown) => boolean;
-  if (!type.endsWith('[]')) return isOne(value);
+  if (!isList(type)) return isOne(value);
   if (!Array.isArray(value) || !value.every(isOne)) return false;
   return input !== 'range' || (value.length === 2 && toOrder(value[0]) <= toOrder(value[1]));
 };
