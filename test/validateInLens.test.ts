@@ -141,6 +141,22 @@ describe('validateForm with a lens over the form', () => {
         ],
       }),
     ],
+    'a number with options, and one between them': [
+      text('size', {
+        type: 'Int',
+        input: 'select',
+        options: [{ value: 5, label: '5', conditions: true }],
+      }),
+      why({ all: [is('size', 5), answered('size', { operator: 'greaterThan', value: 3 })] }),
+    ],
+    'answers that share an object': [
+      ...['fit.top.size', 'fit.low.size', 'fit.low.color', 'fit.rounds'].map((key) => text(key)),
+      why({
+        all: ['fit.top.size', 'fit.low.size', 'fit.low.color', 'fit.rounds'].map((key) =>
+          is(key, 'x'),
+        ),
+      }),
+    ],
     'the start of a range': [
       text('days', { type: 'DateTime[]' }),
       why(answered('days[0]', { dateOperator: 'after', value: '2027-01-01' })),

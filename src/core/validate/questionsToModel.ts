@@ -8,7 +8,6 @@ import {
 } from '@inixiative/json-rules';
 import { answerOf } from '../shared/answerOf';
 import { isList } from '../shared/isList';
-import { isWithin } from '../shared/isWithin';
 import { listConditions } from '../shared/listConditions';
 import type { ComposedQuestion } from '../shared/types';
 import type { ValueType } from '../shared/valueTypes';
@@ -35,7 +34,7 @@ const toColumn = ({ type, options }: ComposedQuestion): FieldMapEntry => {
     kind: 'scalar',
     type: item,
     isList: isList(type),
-    ...(item === 'String' && values && { values }),
+    ...(values && { values }),
   };
 };
 
@@ -77,7 +76,6 @@ export const questionsToModel = (questions: readonly ComposedQuestion[]): FormMo
   for (const path of questions.flatMap(listConditions).flatMap(listFields)) {
     // `context.Account` is a mistake for `context:Account`, and no answer.
     if (/^(actor|context)(\.|\[|$)|:/.test(path)) continue;
-    if (questions.some(({ key }) => isWithin(path, key))) continue;
     let model = 'Form';
     for (const name of pathSegments(path)) {
       models[model].fields[name] ??= { kind: 'scalar', type: 'Json' };

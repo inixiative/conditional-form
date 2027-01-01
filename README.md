@@ -258,7 +258,7 @@ The rest is yours. Turn on the related rows you load with `relations`, and keep 
 A condition is then refused when it reads:
 
 - **A name that doesn't exist**: `context:Account.regoin`, a `model` that isn't in the map, or a related row you don't load.
-- **A value that can't be right**: a role or an option that doesn't exist, or text for a number. One that comes from a binding isn't checked.
+- **A value that can't be right**: a role or an option that doesn't exist, or text for a number. One that comes from a binding isn't checked, nor whether a number is one of the options.
 - **Several rows as one**, or one as several: with several answers it needs an `arrayOperator`.
 - **Rows that no question has as its options.** Read them from a row you pass: `context:Account.templates`.
 
