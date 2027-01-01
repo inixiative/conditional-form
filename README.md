@@ -211,15 +211,33 @@ With several answers, say how many of them, with an `arrayOperator`:
 - **Compare the row with a value, the actor or the context**, not with another answer: that is refused.
 - **One question for each model.** For two whose options are templates, pass the rows under a second name, such as `BackupTemplate`.
 - **An option without a row**, such as one with a write-in, reads as a row with nothing in it. Without an answer there is no row.
-- **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing.
+- **Without `model` on the question**, a form that reads `context:Template.isPro` from a list of rows is refused.
 
 ## Check a form when it is saved
 
 ```ts
-validateForm(composeForm(form));
+validateForm(composeForm(form), {
+  maps: { actor: prismaMap, context: prismaMap },
+  relations: {
+    'actor:User': { omits: ['password'], relations: { team: {} } },
+    'context:Account': {},
+  },
+});
 ```
 
-It needs no bindings, and `serveForm` runs it too. It refuses:
+The second argument says what conditions can read, so that a misspelled name is refused when the form is saved. Without it, such a name reads as no value.
+
+- **`maps`** are your field maps, the ones [`@inixiative/json-rules`](https://github.com/inixiative/json-rules) reads. When you pass rows under a second name, such as `BackupTemplate`, add that name to the map.
+- **`relations`** are the models you pass to `serveForm`, each narrowed as in a lens of json-rules: the related rows you load on it, and the fields to keep out of conditions.
+
+Given those, it refuses:
+
+- **A name of the actor or the context that doesn't exist**: `context:Account.regoin`, a model you don't pass, or a related row you don't load.
+- **A value that can't be right**: a role that doesn't exist, or text for a number.
+
+A misspelled answer is not refused, as a condition can read a question this form doesn't ask.
+
+It needs no bindings. `serveForm` runs it too, without the names, and in both places it refuses:
 
 - **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
 - **Two questions with one key**, or a key inside another's.

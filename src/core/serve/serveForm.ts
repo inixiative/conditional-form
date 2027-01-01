@@ -5,6 +5,7 @@ import type { ServedForm } from '../shared/types';
 import { validateForm } from '../validate/validateForm';
 import { type Bindings, bindForm } from './bindForm';
 import { type PruneFormOptions, pruneForm } from './prune/pruneForm';
+import { validateContext } from './validateContext';
 
 type FormSource =
   /** `form` is one you store, and `questions` are ones you already have. */
@@ -26,5 +27,6 @@ export const serveForm = ({
   const composed = form ? composeForm(form) : composeFreeForm(questions);
   const bound = bindForm(composed, bindings);
   validateForm(bound);
+  validateContext(bound, person.context);
   return pruneForm(bound, person);
 };

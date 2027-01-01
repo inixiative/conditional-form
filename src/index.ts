@@ -27,3 +27,4 @@ export type {
 } from './core/shared/types';
 export { VALUE_TYPES, type ValueType } from './core/shared/valueTypes';
 export { validateForm } from './core/validate/validateForm';
+export type { ReadableModels } from './core/validate/validateInLens';
