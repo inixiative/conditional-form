@@ -48,47 +48,41 @@ describe('composeFreeForm', () => {
       type: 'String',
       input: 'select',
       label: 'Source',
+      options: ['friend', { id: 'other', value: 'x', label: 'Other' }],
     } as const;
-    const other = { value: 'other', label: 'Other', writeIn: true };
-    const text = {
-      key: 'info.sourceWriteIn',
-      type: 'String',
-      input: 'text',
-      label: 'Other',
-      required: true,
-      reask: false,
-    };
+    const writeInFor = { question: 'info.source', option: 'other' };
+    const isPicked = { field: 'info.source', operator: 'equals', value: 'other' } as const;
 
-    test('asks for text right after, when it is picked', () => {
-      const [question, writeIn, last] = composeFreeForm([
-        { ...source, options: ['friend', other] },
-        notes,
-      ]);
-      expect(question?.options?.[1]).toEqual({ value: 'other', label: 'Other', conditions: true });
-      expect(writeIn).toEqual({
-        ...text,
-        conditions: { field: 'info.source', operator: 'in', value: ['other'] },
-      } as never);
-      expect(last?.key).toBe('notes');
-    });
-
-    test('can be several options of which one is picked, by id', () => {
-      const event = { id: 'event', label: 'Event', writeIn: true };
-      expect(composeFreeForm([{ ...source, options: [event, other] }])[1]).toEqual({
-        ...text,
-        label: 'Source',
-        conditions: { field: 'info.source', operator: 'in', value: ['event', 'other'] },
-      } as never);
-    });
-
-    test('is one option when several are picked', () => {
-      const several = { ...source, type: 'String[]', input: 'checkboxes' } as const;
-      expect(composeFreeForm([{ ...several, options: ['friend', other] }])[1]).toMatchObject({
-        conditions: { field: 'info.source', operator: 'contains', value: 'other' },
+    test('is asked while its option is picked, and its own conditions hold', () => {
+      const [, writeIn] = composeFreeForm([source, { ...notes, writeInFor }]);
+      expect(writeIn).toEqual({ ...composeFreeForm([notes])[0], writeInFor, conditions: isPicked });
+      const conditions = { field: 'size', operator: 'greaterThan', value: 5 } as const;
+      expect(composeFreeForm([source, { ...notes, writeInFor, conditions }])[1]).toMatchObject({
+        conditions: { all: [isPicked, conditions] },
       });
-      const options = [other, { ...other, value: 'event' }];
-      expect(() => composeFreeForm([{ ...several, options }])).toThrow(
-        'info.source takes several picks, so one option can be a write-in',
+    });
+
+    test('waits for its option among several picks', () => {
+      const several = { ...source, type: 'String[]', input: 'checkboxes' } as const;
+      expect(composeFreeForm([several, { ...notes, writeInFor }])[1]).toMatchObject({
+        conditions: { ...isPicked, operator: 'contains' },
+      });
+    });
+
+    test('is refused for an option that is not there', () => {
+      for (const wrong of [
+        { ...writeInFor, option: 'x' },
+        { ...writeInFor, question: 'source' },
+        { question: 'notes', option: 'other' },
+      ]) {
+        expect(() => composeFreeForm([source, { ...notes, writeInFor: wrong }])).toThrow(
+          `notes is the write-in for "${wrong.option}" of ${wrong.question}, which has no such option`,
+        );
+      }
+      const sizes = { ...source, type: 'Int', options: [1, 2] } as const;
+      const asText = { question: 'info.source', option: '2' };
+      expect(() => composeFreeForm([sizes, { ...notes, writeInFor: asText }])).toThrow(
+        'notes is the write-in for "2" of info.source',
       );
     });
   });

@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import type { Input } from '../shared/inputs';
-import type { AnswerValue, Id, OptionPick, OptionValue } from '../shared/types';
+import type { AnswerValue, ComposedQuestion, Id, OptionPick, OptionValue } from '../shared/types';
 import type { ValueType } from '../shared/valueTypes';
 
 export type Option = OptionPick & {
@@ -8,8 +8,6 @@ export type Option = OptionPick & {
   description?: string | null;
   /** When the option is offered. Absent: always. */
   conditions?: Condition | null;
-  /** Whether picking it asks for text, answered at the question's key with `WriteIn` after it. */
-  writeIn?: boolean | null;
 };
 
 export type Question = {
@@ -28,6 +26,9 @@ export type Question = {
   /** The model whose rows are the options, matched by `id`. Conditions read the row that was picked:
    *  `context:Template.isPro` for `Template`. */
   model?: string | null;
+  /** The option this is the write-in for: the `key` of a question above, and what picking the option
+   *  answers. It is asked only while the option is picked. */
+  writeInFor?: ComposedQuestion['writeInFor'] | null;
   /** When the question applies. Absent: always. */
   conditions?: Condition | null;
   /** When an answer is required; `true` for always. Absent: never. */

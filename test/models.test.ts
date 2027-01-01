@@ -93,8 +93,15 @@ describe('a rule about the row that was picked', () => {
         model,
         options: [
           { id: 't1', label: 'One' },
-          { id: 'other', label: 'Other', writeIn: true },
+          { id: 'other', label: 'Other' },
         ],
+      },
+      {
+        key: 'otherTemplate',
+        type: 'String',
+        input: 'text',
+        label: 'Which one?',
+        writeInFor: { question: 'templateId', option: 'other' },
       },
       { key: 'why', type: 'String', input: 'text', label: 'Why', conditions: isPro },
     ]) as [ComposedQuestion, ComposedQuestion, ComposedQuestion];
@@ -104,7 +111,7 @@ describe('a rule about the row that was picked', () => {
         .questions.filter(({ status }) => status === 'shown')
         .map(({ key }) => key);
     expect(shownFor('t1')).toEqual(['templateId', 'why']);
-    expect(shownFor('other')).toEqual(['templateId', 'templateIdWriteIn']);
+    expect(shownFor('other')).toEqual(['templateId', 'otherTemplate']);
   });
 
   test('finds rows with a number as their id', () => {

@@ -1,31 +1,25 @@
+import { andCondition, type Condition } from '@inixiative/json-rules';
 import { invariant } from 'es-toolkit';
 import { answerOf } from '../shared/answerOf';
 import { isList } from '../shared/isList';
-import { isOptionValue } from '../shared/isOptionValue';
 import type { ComposedQuestion } from '../shared/types';
-import { composeQuestion } from './composeQuestion';
-import type { Option, Question } from './types';
 
-/** The question that asks for the text, when an option of this one is a write-in. */
-export const composeWriteIn = ({ key, type, label, options }: Question): ComposedQuestion[] => {
-  const writeIns = (options ?? []).filter(
-    (option): option is Option => !isOptionValue(option) && Boolean(option.writeIn),
+/** A write-in applies while its option is picked, and its own conditions hold. */
+export const composeWriteIn = (
+  question: ComposedQuestion,
+  questions: readonly ComposedQuestion[],
+): ComposedQuestion => {
+  const { key, writeInFor, conditions } = question;
+  if (!writeInFor) return question;
+  const { question: field, option: value } = writeInFor;
+  const source = questions.find((each) => each.key === field);
+  invariant(
+    source?.options?.some((option) => answerOf(option) === value),
+    `${key} is the write-in for ${JSON.stringify(value)} of ${field}, which has no such option`,
   );
-  const [first] = writeIns;
-  if (!first) return [];
-  const isSeveral = type !== undefined && isList(type);
-  const isOnlyOne = writeIns.length === 1;
-  invariant(isOnlyOne || !isSeveral, `${key} takes several picks, so one option can be a write-in`);
-  return [
-    composeQuestion({
-      key: `${key}WriteIn`,
-      type: 'String',
-      input: 'text',
-      label: isOnlyOne ? first.label : label,
-      conditions: isSeveral
-        ? { field: key, operator: 'contains', value: answerOf(first) }
-        : { field: key, operator: 'in', value: writeIns.map(answerOf) },
-      required: true,
-    }),
-  ];
+  const operator = source?.type && isList(source.type) ? 'contains' : 'equals';
+  return {
+    ...question,
+    conditions: andCondition([{ field, operator, value } as Condition, conditions]),
+  };
 };

@@ -19,6 +19,7 @@ export const COLUMNS = {
     label: true,
     description: false,
     model: false,
+    writeInFor: false,
     conditions: false,
     options: false,
   },
@@ -29,7 +30,6 @@ export const COLUMNS = {
     description: false,
     position: false,
     conditions: false,
-    writeIn: false,
   },
 } as const;
 

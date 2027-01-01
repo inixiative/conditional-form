@@ -15,8 +15,8 @@ A form is a list of questions in order, and **a question reads only the ones abo
 | --- | --- | --- |
 | `form` | the bucket | `formQuestions` |
 | `formQuestion` | a question on this form | `id`, `question`, `position`, `conditions`, `required`, `default`, `reask` |
-| `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `model`, `conditions`, `options` |
-| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions`, `writeIn` |
+| `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `model`, `writeInFor`, `conditions`, `options` |
+| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions` |
 
 ```ts
 import { composeForm } from '@inixiative/conditional-form';
@@ -97,13 +97,42 @@ const questions = composeFreeForm([
 
 ## Let someone write their own
 
-Put `writeIn: true` on an option, such as "Other". Picking it asks for text, in a required question of its own that comes right after:
+A write-in is a question of its own, with its own key and its own answer. `writeInFor` says which option it goes with:
 
 ```ts
-{ source: 'event', sourceWriteIn: 'The spring fair' }
+composeFreeForm([
+  {
+    key: 'source',
+    type: 'String[]',
+    input: 'checkboxes',
+    label: 'How did you hear about us?',
+    options: ['Friend', { value: 'event', label: 'Event' }, { value: 'other', label: 'Other' }],
+  },
+  {
+    key: 'sourceEvent',
+    type: 'String',
+    input: 'text',
+    label: 'Which event?',
+    required: true,
+    writeInFor: { question: 'source', option: 'event' },
+  },
+  {
+    key: 'sourceOther',
+    type: 'String',
+    input: 'text',
+    label: 'Tell us more',
+    required: true,
+    writeInFor: { question: 'source', option: 'other' },
+  },
+]);
 ```
 
-The pick stays an ordinary answer, so conditions and counts read it as before. Several options can be write-ins when one is picked, and only one when several are.
+With both picked, the answers are `{ source: ['event', 'other'], sourceEvent: 'Spring fair', sourceOther: 'A podcast' }`.
+
+- **It is asked only while its option is picked.** That is added to its own `conditions`, so you don't write it. It can be of any type, and it goes below the question it is for.
+- **`option`** is what picking it answers: its `id`, or its `value` when it has none.
+- **To draw it under its option**, read `writeInFor` on the displayed question. When the question it is for isn't `shown`, as its answer is a default or the only option left, draw the write-in by itself.
+- **In a stored form**, the column can hold just the `id` of the option, as an option belongs to one question: `question: { columns: { writeInFor: 'writeInForOptionId' } }`. One kept in Json can hold `{ question, option }`.
 
 ## Serve one person's form
 
@@ -141,7 +170,7 @@ What those decide is worked out on the server, and only questions are sent. So o
 // in California the browser gets: { field: 'employees', operator: 'greaterThan', value: 50 }
 ```
 
-- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does the text of a removed write-in. What only a mix of conditions rules out can stay in the form, and never shows.
+- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does a write-in for one. What only a mix of conditions rules out can stay in the form, and never shows.
 - **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it. So is a test with theirs on the left and an answer on the right: put the answer in `field`.
 - **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
 - **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
