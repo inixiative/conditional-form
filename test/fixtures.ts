@@ -24,7 +24,7 @@ export const text = (key: string, rest: Partial<ComposedQuestion> = {}): Compose
 export const checkbox = (key: string, rest: Partial<ComposedQuestion> = {}): ComposedQuestion =>
   text(key, { type: 'Boolean', input: 'checkbox', ...rest });
 
-/** A question whose options are picked by the names given, each with when it is offered. */
+/** A question whose options have the names given as their ids, each with when it is offered. */
 export const choice = (
   key: string,
   options: Record<string, Condition | undefined>,
@@ -40,5 +40,5 @@ export const choice = (
     ...rest,
   });
 
-/** What makes a choice take several picks. */
+/** What makes a choice take several answers. */
 export const several = { type: 'String[]', input: 'checkboxes' } as const;

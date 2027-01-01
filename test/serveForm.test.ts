@@ -120,7 +120,7 @@ describe('serveForm', () => {
     expect(form.questions.map(({ required }) => required)).toEqual([true, true]);
   });
 
-  test('of several picks is in the order of the options, as the browser has it', () => {
+  test('of several answers is in the order of the options, as the browser has it', () => {
     const list = { type: 'String[]', input: 'multiSelect', default: ['m', 's'] } as const;
     const sizes = choice('sizes', { s: undefined, m: undefined }, list);
     const first = text('first', { conditions: answerIs('sizes.0', 's') });
@@ -577,14 +577,14 @@ describe('what reaches the browser', () => {
     expect(form).toEqual(JSON.parse(JSON.stringify(form)));
   });
 
-  const picksRestricted = answered('tags', {
+  const hasRestricted = answered('tags', {
     arrayOperator: 'any',
     condition: { field: '$', operator: 'in', path: '$$.context:Organization.restricted' },
   });
   const tags = text('tags', { type: 'String[]' });
 
-  test('is a list, when each pick is compared with it', () => {
-    const form = serve([tags, text('why', { conditions: picksRestricted })], { restricted: ['x'] });
+  test('is a list, when each answer is compared with it', () => {
+    const form = serve([tags, text('why', { conditions: hasRestricted })], { restricted: ['x'] });
     expect(form.questions[1]?.conditions).toEqual(
       answered('tags', {
         arrayOperator: 'any',

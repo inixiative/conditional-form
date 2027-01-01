@@ -51,21 +51,21 @@ describe('composeFreeForm', () => {
       options: ['friend', { id: 'other', value: 'x', label: 'Other' }],
     } as const;
     const writeInFor = { question: 'info.source', option: 'other' };
-    const isPicked = { field: 'info.source', operator: 'equals', value: 'other' } as const;
+    const isOther = { field: 'info.source', operator: 'equals', value: 'other' } as const;
 
-    test('is asked while its option is picked, and its own conditions hold', () => {
+    test('is asked while its option is the answer, and its own conditions hold', () => {
       const [, writeIn] = composeFreeForm([source, { ...notes, writeInFor }]);
-      expect(writeIn).toEqual({ ...composeFreeForm([notes])[0], writeInFor, conditions: isPicked });
+      expect(writeIn).toEqual({ ...composeFreeForm([notes])[0], writeInFor, conditions: isOther });
       const conditions = { field: 'size', operator: 'greaterThan', value: 5 } as const;
       expect(composeFreeForm([source, { ...notes, writeInFor, conditions }])[1]).toMatchObject({
-        conditions: { all: [isPicked, conditions] },
+        conditions: { all: [isOther, conditions] },
       });
     });
 
-    test('waits for its option among several picks', () => {
+    test('waits for its option among several answers', () => {
       const several = { ...source, type: 'String[]', input: 'checkboxes' } as const;
       expect(composeFreeForm([several, { ...notes, writeInFor }])[1]).toMatchObject({
-        conditions: { ...isPicked, operator: 'contains' },
+        conditions: { ...isOther, operator: 'contains' },
       });
     });
 

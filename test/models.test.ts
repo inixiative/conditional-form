@@ -21,21 +21,21 @@ const model = 'Template';
 const template = choice('templateId', { t1: undefined, t2: undefined, t3: undefined }, { model });
 const templateIds = { ...template, ...several, key: 'templateIds' };
 
-const picked = (field: string, rest: Record<string, unknown>) =>
+const rowHas = (field: string, rest: Record<string, unknown>) =>
   answered(`context:Template.${field}`, rest);
-const isPro = picked('isPro', { operator: 'equals', value: true });
-const isOnMyTeam = picked('team', { operator: 'equals', path: 'actor:User.team' });
+const isPro = rowHas('isPro', { operator: 'equals', value: true });
+const isOnMyTeam = rowHas('team', { operator: 'equals', path: 'actor:User.team' });
 const each = (arrayOperator: string, condition: Condition, rest = {}) =>
   answered('context:Template', { arrayOperator, condition, ...rest });
 const eachIsPro = each('all', answerIs('isPro', true));
 
 const serve = (questions: ComposedQuestion[], given: Partial<ServeFormOptions> = {}) =>
   serveForm({ questions, actor, context: { Template: templates }, ...given } as ServeFormOptions);
-const served = (conditions: Condition, picker = template) =>
-  serve([picker, text('why', { conditions })]).questions[1]?.conditions;
+const served = (conditions: Condition, question = template) =>
+  serve([question, text('why', { conditions })]).questions[1]?.conditions;
 
-describe('a rule about the row that was picked', () => {
-  test('reaches the browser as one about the pick, and no row does', () => {
+describe('a rule about the row of an answer', () => {
+  test('reaches the browser as one about the answer, and no row does', () => {
     const form = serve([template, text('why', { conditions: isPro })]);
     expect(form.questions[1]?.conditions).toEqual(
       answered('templateId', { operator: 'in', value: ['t1', 't3'] }),
@@ -64,12 +64,12 @@ describe('a rule about the row that was picked', () => {
   });
 
   test('is settled when every row answers it the same', () => {
-    expect(served(picked('seats', { operator: 'greaterThan', value: 100 }))).toBeUndefined();
-    expect(served(picked('seats', { operator: 'notEquals', value: 100 }))).toBe(true);
+    expect(served(rowHas('seats', { operator: 'greaterThan', value: 100 }))).toBeUndefined();
+    expect(served(rowHas('seats', { operator: 'notEquals', value: 100 }))).toBe(true);
   });
 
   test('fails for a row whose date can not be read, and only for that one', () => {
-    const isOld = picked('madeOn', { dateOperator: 'before', value: '2026-06-01' });
+    const isOld = rowHas('madeOn', { dateOperator: 'before', value: '2026-06-01' });
     const rows = [
       { id: 't1', madeOn: 'soon' },
       { id: 't2', madeOn: '2026-05-01' },
@@ -114,12 +114,12 @@ describe('a rule about the row that was picked', () => {
     expect(shownFor('other')).toEqual(['templateId', 'otherTemplate']);
   });
 
-  test('reads no row while nothing is picked, and an empty one for an option without a row', () => {
-    const picker = choice('templateId', { t1: undefined, constructor: undefined }, { model });
+  test('reads no row without an answer, and an empty one for an option without a row', () => {
+    const question = choice('templateId', { t1: undefined, constructor: undefined }, { model });
     const form = serve([
-      picker,
+      question,
       text('row', { conditions: answered('context:Template', { operator: 'exists' }) }),
-      text('name', { conditions: picked('name', { operator: 'exists' }) }),
+      text('name', { conditions: rowHas('name', { operator: 'exists' }) }),
     ]);
     const statusesFor = (templateId?: string) =>
       displayForm({ form, draft: { templateId } }).questions.map(({ status }) => status);
@@ -128,13 +128,13 @@ describe('a rule about the row that was picked', () => {
   });
 
   test('finds rows with a number as their id', () => {
-    const picker = text('templateId', {
+    const question = text('templateId', {
       type: 'Int',
       model,
       options: [1, 2].map((id) => ({ id, label: `${id}`, conditions: true })),
     });
     const context = { Template: [{ id: 1, isPro: true }, { id: 2 }] };
-    const form = serve([picker, text('why', { conditions: isPro })], { context });
+    const form = serve([question, text('why', { conditions: isPro })], { context });
     expect(form.questions[1]?.conditions).toEqual(
       answered('templateId', { operator: 'in', value: [1] }),
     );
@@ -167,7 +167,7 @@ describe('a rule about the row that was picked', () => {
     expect(composeForm({ formQuestions: [{ question }] })[0]?.model).toBe(model);
   });
 
-  test('can read a list of rows that no question picks from', () => {
+  test('can read a list of rows that no question has as its options', () => {
     const form = serve([text('why', { conditions: each('any', answerIs('isPro', true)) })]);
     expect(form.questions[0]?.conditions).toBe(true);
   });
@@ -177,17 +177,17 @@ describe('is refused', () => {
   const why = (conditions: Condition) => text('why', { conditions });
   const seats = text('seats', { type: 'Int', input: 'number' });
   const refused: Record<string, [ComposedQuestion[], string]> = {
-    'above the question that picks it': [
+    'above the question it reads': [
       [why(isPro), template],
       'why reads templateId, which is not above it',
     ],
-    'in an option of the question that picks it': [
+    'in an option of the question it reads': [
       [choice('templateId', { t1: isPro }, { model })],
       'templateId reads templateId, which is not above it',
     ],
     'when it reads another answer too': [
-      [template, seats, why(picked('seats', { operator: 'lessThan', path: 'seats' }))],
-      'why compares the Template picked in templateId with the answer to seats',
+      [template, seats, why(rowHas('seats', { operator: 'lessThan', path: 'seats' }))],
+      'why compares the Template of templateId with the answer to seats',
     ],
     'when it reads another answer from inside a list': [
       [
@@ -195,37 +195,37 @@ describe('is refused', () => {
         templateIds,
         why(each('any', answered('seats', { operator: 'lessThan', path: '$$.seats' }))),
       ],
-      'why compares the Template picked in templateIds with the answer to seats',
+      'why compares the Template of templateIds with the answer to seats',
     ],
-    'when it reads two picked rows': [
+    'when it reads the rows of two answers': [
       [
         template,
         { ...template, key: 'backupId', model: 'Backup' },
-        why(picked('team', { operator: 'equals', path: 'context:Backup.team' })),
+        why(rowHas('team', { operator: 'equals', path: 'context:Backup.team' })),
       ],
-      'why compares the Template picked in templateId with the answer to backupId',
+      'why compares the Template of templateId with the answer to backupId',
     ],
-    'when two questions pick from one model': [
+    'when two questions have one model': [
       [template, { ...template, key: 'backupId' }],
-      'templateId and backupId both pick a Template',
+      'templateId and backupId both have the model Template',
     ],
     'when the question has no options': [
       [text('templateId', { model })],
-      'templateId picks a Template, so it needs options',
+      'templateId has the model Template, so it needs options',
     ],
     'when the model is no name': [
       [{ ...template, model: 5 as never }],
       'the model of templateId must be a name',
     ],
-    'when one pick is read as several': [
+    'when one answer is read as several': [
       [template, why(eachIsPro)],
-      'templateId takes one pick, so why must read context:Template without an arrayOperator',
+      'templateId takes one answer, so why must read context:Template without an arrayOperator',
     ],
-    'when several picks are read as one': [
+    'when several answers are read as one': [
       [templateIds, why(isPro)],
-      'templateIds takes several picks, so why must read context:Template with an arrayOperator',
+      'templateIds takes several answers, so why must read context:Template with an arrayOperator',
     ],
-    'when several picks are read from inside another list': [
+    'when several answers are read from inside another list': [
       [
         templateIds,
         why(
@@ -237,7 +237,7 @@ describe('is refused', () => {
       ],
       'must read context:Template with an arrayOperator',
     ],
-    'when several picks are put in order': [
+    'when several answers are put in order': [
       [
         templateIds,
         why(each('any', answerIs('isPro', true), { orderBy: [{ seats: 'asc' }], take: 1 })),
@@ -251,21 +251,21 @@ describe('is refused', () => {
     });
 });
 
-describe('a rule about several picked rows', () => {
-  test('counts a pick without a row as one with nothing in it', () => {
-    const picker = {
+describe('a rule about the rows of several answers', () => {
+  test('counts an answer without a row as one with nothing in it', () => {
+    const question = {
       ...choice('templateIds', { t1: undefined, other: undefined }, several),
       model,
     };
     const isNotPro = answered('isPro', { operator: 'notEquals', value: true });
-    const form = serve([picker, text('why', { conditions: each('any', isNotPro) })]);
+    const form = serve([question, text('why', { conditions: each('any', isNotPro) })]);
     const statusFor = (templateIds: string[]) =>
       displayForm({ form, draft: { templateIds } }).questions[1]?.status;
     expect(statusFor(['t1'])).toBe('hidden');
     expect(statusFor(['t1', 'other'])).toBe('shown');
   });
 
-  test('keeps its arrayOperator, and asks of each pick whether it is one that passes', () => {
+  test('keeps its arrayOperator, and asks of each answer whether it is one that passes', () => {
     expect(served(eachIsPro, templateIds)).toEqual(
       answered('templateIds', {
         arrayOperator: 'all',
@@ -280,7 +280,7 @@ describe('an option this person can not have', () => {
   const options = { t1: isAdmin, t2: undefined, t3: undefined };
   const anyIsPro = each('any', answerIs('isPro', true));
 
-  test('is not named by a rule about one pick, or about several', () => {
+  test('is not named by a rule about one answer, or about several', () => {
     expect(served(isPro, choice('templateId', options, { model }))).toEqual(
       answered('templateId', { operator: 'in', value: ['t3'] }),
     );
@@ -292,22 +292,22 @@ describe('an option this person can not have', () => {
     );
   });
 
-  test('counts no row as picked when its whole question is left out', () => {
-    const picker = { ...templateIds, conditions: isAdmin };
-    expect(serve([picker, text('why', { conditions: anyIsPro })]).questions).toEqual([]);
+  test('reads no row when its whole question is left out', () => {
+    const question = { ...templateIds, conditions: isAdmin };
+    expect(serve([question, text('why', { conditions: anyIsPro })]).questions).toEqual([]);
   });
 
   test('is not named when its whole question is left out', () => {
-    const picker = { ...template, conditions: isAdmin };
+    const question = { ...template, conditions: isAdmin };
     const isOther = answered('templateId', { operator: 'equals', path: 'other' });
     const why = text('why', { conditions: { any: [isPro, isOther] } });
-    const form = serve([picker, text('other'), why]);
+    const form = serve([question, text('other'), why]);
     expect(form.questions.map(({ key }) => key)).toEqual(['other', 'why']);
     expect(JSON.stringify(form)).not.toMatch(/t1|t3/);
   });
 });
 
-describe('every rule about picked rows', () => {
+describe('every rule about the rows of answers', () => {
   const tests = [
     answerIs('isPro', true),
     answered('isPro', { operator: 'notEquals', value: true }),
@@ -329,10 +329,10 @@ describe('every rule about picked rows', () => {
     check(condition, { 'actor:User': actor.record, 'context:Template': Template } as never) ===
     true;
 
-  test('gives what the row itself gives, for each pick and for none', () => {
+  test('gives what the row itself gives, for each answer and for none', () => {
     const anchored = [...tests, mine('actor:User.team')].map((each) => {
       const { field, ...rest } = each as { field: string };
-      return picked(field, rest);
+      return rowHas(field, rest);
     });
     const combined = anchored.flatMap((one) =>
       anchored.map((other) => ({ any: [{ all: [one, other] }, isOnMyTeam] }) as Condition),
@@ -345,7 +345,7 @@ describe('every rule about picked rows', () => {
       }
   });
 
-  test('gives what the rows themselves give, for any number of picks', () => {
+  test('gives what the rows themselves give, for any number of answers', () => {
     const counts = [
       ['any'],
       ['all'],
@@ -354,12 +354,12 @@ describe('every rule about picked rows', () => {
       ['atMost', { count: 1 }],
       ['exactly', { count: 1 }],
     ] as const;
-    const picks = [undefined, [], ['t1'], ['t2'], ['t1', 't2'], ['t1', 't3'], ['t1', 't2', 't3']];
+    const answers = [undefined, [], ['t1'], ['t2'], ['t1', 't2'], ['t1', 't3'], ['t1', 't2', 't3']];
     const parts = [...tests, mine('$$.actor:User.team')];
     for (const [operator, count] of counts)
       for (const part of parts)
         for (const filter of [undefined, ...parts])
-          for (const ids of picks) {
+          for (const ids of answers) {
             const conditions = each(operator, part, { ...count, ...(filter && { filter }) });
             const questions = [templateIds, text('why', { conditions })];
             const rows = ids && rowsOf(ids);

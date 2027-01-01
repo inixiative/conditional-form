@@ -65,11 +65,11 @@ Prune settles a condition in four steps:
 1. **`resolveByModel`** turns a test of the row that answers a question into one of the answer:
    `context:Template.isPro` becomes `templateId in ['t1']`. A question's `model` says whose rows its
    options are, and an option and its row have the same `id`. It tries each option this person can have,
-   so the test can't wait for another answer, and `validatePickedRows` refuses one that does. No row reaches the browser.
-   `resolveByRow` does it for a question that takes one pick, `resolveByRows` for one that takes several.
+   so the test can't wait for another answer, and `validateQuestionModels` refuses one that does. No row reaches the browser.
+   `resolveByRow` does it for a question that takes one answer, `resolveByRows` for one that takes several.
 2. **`resolveByKnown`** settles the tests of what is known. It reads the condition as a whole, so a test
    behind an `if` that doesn't hold is never run. A test of two answers stays while one is still to come.
-3. **`resolveByOptions`** settles a test that comes out the same whichever option is left to pick. So a
+3. **`resolveByOptions`** settles a test that comes out the same whichever of the options left is the answer. So a
    question that waits for a removed option goes too, and a rule that lists it no longer names it.
 4. `preResolve` with nothing more known puts together what is left.
 
@@ -83,12 +83,12 @@ at submit. `displayQuestion` works out one question against the answers above it
 
 1. Its `conditions` don't hold: it is hidden and has no answer. What was entered stays in the draft.
 2. `resolveAnswer` finds the answer in the draft, or in the default. `resolveOptionAnswer` takes what was
-   picked of the options offered now. The only option left is the answer, and none left hides the
+   entered, of the options offered now. The only option left is the answer, and none left hides the
    question. `resolveInputAnswer`, for a question without options, takes what was entered, if it is of
    the right type.
 3. A question with a default is drawn only while `reask` holds, or when its default isn't offered now.
-   Until then the default is the answer, whatever the page sends. It also stands in for a pick that isn't
-   offered now, until the pick is offered again. What the person cleared or mistyped stays that way.
+   Until then the default is the answer, whatever the page sends. It also stands in for an answer that isn't
+   offered now, until it is offered again. What the person cleared or mistyped stays that way.
 4. An answer joins `data`, which the questions below read and which is what to send.
 
 `draft` and `data` have one shape: each answer sits where its key says. So what a page sends, or what

@@ -7,7 +7,7 @@ import type { DisplayedOption, DisplayedQuestion, Holds } from './types';
 
 /** A question with its answer, and whether it is drawn. One with a default is drawn only while it is
  *  asked again. Until then the default is the answer, whatever was entered. It is too while what was
- *  picked isn't offered, but not once the person has cleared it. */
+ *  entered isn't offered, but not once the person has cleared it. */
 export const displayQuestion = (
   question: ComposedQuestion,
   draft: unknown,

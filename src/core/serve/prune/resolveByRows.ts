@@ -1,19 +1,19 @@
 import type { ArrayRule, Condition } from '@inixiative/json-rules';
 import type { OptionValue } from '../../shared/types';
-import type { HoldsForPick } from './resolveByModel';
+import type { HoldsForAnswer } from './resolveByModel';
 
-/** A test of every row that was picked, as one of the answers. It keeps its `arrayOperator`, and asks
- *  of each answer whether it is one whose row passes. */
+/** Turns a test of the rows of several answers into a test of the answers. It keeps its
+ *  `arrayOperator`, and asks of each answer whether it is one whose row passes. */
 export const resolveByRows = (
   test: Condition,
   key: string,
-  picks: readonly OptionValue[],
-  holdsForPick: HoldsForPick,
+  answers: readonly OptionValue[],
+  holdsForAnswer: HoldsForAnswer,
 ): Condition => {
   const { field, condition, filter } = test as ArrayRule;
   const resolveEach = (each: Condition): Condition => {
     const ofOneRow = { field, arrayOperator: 'any', condition: each } as Condition;
-    const value = picks.filter((pick) => holdsForPick(ofOneRow, pick));
+    const value = answers.filter((answer) => holdsForAnswer(ofOneRow, answer));
     return { field: '$', operator: 'in', value };
   };
   return {

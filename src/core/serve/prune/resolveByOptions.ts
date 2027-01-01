@@ -6,8 +6,8 @@ import { holdsFor } from '../../shared/holdsFor';
 import { isList } from '../../shared/isList';
 import type { ComposedQuestion } from '../../shared/types';
 
-/** Settles a test of a question that comes out the same whichever option is picked, or none. So what
- *  waits for an option this person can't have never holds. */
+/** Settles a test of a question that comes out the same whichever option is the answer, or none. So
+ *  what waits for an option this person can't have never holds. */
 export const resolveByOptions = (
   test: Condition,
   questions: readonly ComposedQuestion[],
@@ -17,9 +17,9 @@ export const resolveByOptions = (
   const question = questions.find((each) => each.key === node.field);
   if (!question?.options || listFields(test).length > 1) return test;
   const { key, type, options } = question;
-  // Of a list, only these ask each pick by itself.
+  // Of a list, only these ask each answer by itself.
   if (isList(type) && !['contains', 'notContains'].includes(String(node.operator))) return test;
-  const answers = options.map(answerOf).map((pick) => (isList(type) ? [pick] : pick));
+  const answers = options.map(answerOf).map((answer) => (isList(type) ? [answer] : answer));
   const results = [undefined, ...answers].map((answer) =>
     holdsFor(test, set({}, key.split('.'), answer), checkOptions),
   );

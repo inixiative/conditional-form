@@ -20,8 +20,8 @@ export type {
   ComposedOption,
   ComposedQuestion,
   Id,
+  IdOrValue,
   JsonValue,
-  OptionPick,
   OptionValue,
   ServedForm,
 } from './core/shared/types';

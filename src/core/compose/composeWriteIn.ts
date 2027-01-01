@@ -4,7 +4,7 @@ import { answerOf } from '../shared/answerOf';
 import { isList } from '../shared/isList';
 import type { ComposedQuestion } from '../shared/types';
 
-/** A write-in applies while its option is picked, and its own conditions hold. */
+/** A write-in applies while its option is the answer, or one of them, and its own conditions hold. */
 export const composeWriteIn = (
   question: ComposedQuestion,
   questions: readonly ComposedQuestion[],
