@@ -47,6 +47,8 @@ export type ComposedQuestion = {
   description?: string;
   /** The model whose rows are the options. It stays on the server. */
   model?: string;
+  /** The option to draw the question under. Its conditions already wait for that option. */
+  writeInFor?: { question: string; option: OptionValue };
   /** When the question applies; `true` for always. */
   conditions: Condition;
   /** When an answer is required; `false` for never. */

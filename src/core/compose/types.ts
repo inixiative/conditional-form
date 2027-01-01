@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import type { Input } from '../shared/inputs';
-import type { AnswerValue, Id, IdOrValue, OptionValue } from '../shared/types';
+import type { AnswerValue, ComposedQuestion, Id, IdOrValue, OptionValue } from '../shared/types';
 import type { ValueType } from '../shared/valueTypes';
 
 export type Option = IdOrValue & {
@@ -26,6 +26,9 @@ export type Question = {
   /** The model whose rows are the options, matched by `id`. Conditions read the row of the answer:
    *  `context:Template.isPro` for `Template`. */
   model?: string | null;
+  /** The option this is the write-in for: the `key` of a question above, and what the option
+   *  answers. It is asked only while that is the answer, or one of them. */
+  writeInFor?: ComposedQuestion['writeInFor'] | null;
   /** When the question applies. Absent: always. */
   conditions?: Condition | null;
   /** When an answer is required; `true` for always. Absent: never. */

@@ -114,6 +114,26 @@ describe('composeForm', () => {
     expect(without).not.toHaveProperty('id');
   });
 
+  test('reads which option a question is the write-in for, by the id of the option', () => {
+    const why = { key: 'why', type: 'String', input: 'text', label: 'Why?' };
+    const writeInsOf = (writeInFor: unknown, options: unknown[] = [audit, { ...payroll, id: 7 }]) =>
+      composeForm({
+        formQuestions: [
+          { position: 2, question: { ...why, writeInForOptionId: writeInFor } },
+          { position: 1, question: { ...team, writeInForOptionId: null, options } },
+        ],
+      }).map((question) => question.writeInFor);
+    setModels({ question: { columns: { writeInFor: 'writeInForOptionId' } } });
+    expect(writeInsOf('audit')).toEqual([undefined, { question: 'team', option: 'audit' }]);
+    expect(writeInsOf(7)).toEqual([undefined, { question: 'team', option: 7 }]);
+    expect(writeInsOf(null)).toEqual([undefined, undefined]);
+    const named = { question: 'team', option: 'Audit' };
+    expect(writeInsOf(named, ['Audit'])).toEqual([undefined, named]);
+    expect(() => writeInsOf('sales')).toThrow(
+      'why is the write-in for option sales, which is not on this form',
+    );
+  });
+
   test('reads options that are plain text', () => {
     const question = { ...team, options: ['Audit', 'Payroll'] };
     expect(composeForm({ formQuestions: [{ question }] })).toEqual(

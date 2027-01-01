@@ -459,6 +459,21 @@ describe('an option this person cannot have', () => {
     expect(keysOf([when, text('why', { conditions })])).toEqual(['when', 'why']);
   });
 
+  test('takes its write-in along', () => {
+    for (const rest of [{}, several]) {
+      const source = choice(
+        'source',
+        { news: undefined, friend: undefined, other: isInternal },
+        rest,
+      );
+      const writeInFor = { question: 'source', option: 'other' };
+      const questions = [source, text('sourceOther', { writeInFor })];
+      const context = { Organization: { tier: 'internal' } };
+      expect(serveForm({ questions, context }).questions[1]).toMatchObject({ writeInFor });
+      expect(keysOf(questions, { tier: 'pro' })).toEqual(['source']);
+    }
+  });
+
   test('may leave one, which is then the answer', () => {
     const size = choice('size', { s: undefined, xl: isInternal });
     const questions = [

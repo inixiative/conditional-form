@@ -83,8 +83,8 @@ describe('a rule about the row of an answer', () => {
     );
   });
 
-  test('counts an option without a row as one with nothing in it', () => {
-    const [source, why] = composeFreeForm([
+  test('counts an option without a row, such as a write-in, as one with nothing in it', () => {
+    const [source, writeIn, why] = composeFreeForm([
       {
         key: 'templateId',
         type: 'String',
@@ -96,15 +96,22 @@ describe('a rule about the row of an answer', () => {
           { id: 'other', label: 'Other' },
         ],
       },
+      {
+        key: 'otherTemplate',
+        type: 'String',
+        input: 'text',
+        label: 'Which one?',
+        writeInFor: { question: 'templateId', option: 'other' },
+      },
       { key: 'why', type: 'String', input: 'text', label: 'Why', conditions: isPro },
-    ]) as [ComposedQuestion, ComposedQuestion];
-    const form = serve([source, why]);
+    ]) as [ComposedQuestion, ComposedQuestion, ComposedQuestion];
+    const form = serve([source, writeIn, why]);
     const shownFor = (templateId: string) =>
       displayForm({ form, draft: { templateId } })
         .questions.filter(({ status }) => status === 'shown')
         .map(({ key }) => key);
     expect(shownFor('t1')).toEqual(['templateId', 'why']);
-    expect(shownFor('other')).toEqual(['templateId']);
+    expect(shownFor('other')).toEqual(['templateId', 'otherTemplate']);
   });
 
   test('reads no row without an answer, and an empty one for an option without a row', () => {

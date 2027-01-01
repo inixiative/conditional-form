@@ -5,9 +5,11 @@ import { get, has, set } from 'es-toolkit/compat';
 import {
   type AnswerValue,
   type ComposedQuestion,
+  composeFreeForm,
   type DisplayedForm,
   type DisplayedQuestion,
   displayForm,
+  type Question,
   type ServeFormOptions,
   serveForm,
   type ValueType,
@@ -375,6 +377,67 @@ describe('displayForm', () => {
       const form = display(questions, { tall: false });
       expect(questionIn(form, 'size')).toMatchObject({ status: 'shown', issue: 'required' });
       expect(display(questions, { tall: true }).data).toEqual({ size: 'l', tall: true });
+    });
+  });
+
+  describe('a write-in', () => {
+    const source = {
+      key: 'source',
+      type: 'String',
+      input: 'select',
+      label: 'Source',
+      options: ['friend', { value: 'event', label: 'Event' }, { value: 'other', label: 'Other' }],
+    } as const;
+    const writeInFor = (key: string, option: string): Question => ({
+      key,
+      type: 'String',
+      input: 'text',
+      label: key,
+      required: true,
+      writeInFor: { question: 'source', option },
+    });
+    const writeIns = [writeInFor('sourceEvent', 'event'), writeInFor('sourceOther', 'other')];
+    const written = { sourceEvent: 'Spring fair', sourceOther: 'A podcast' };
+    const one = composeFreeForm([source, ...writeIns]);
+    const many = composeFreeForm([
+      { ...source, type: 'String[]', input: 'checkboxes' },
+      ...writeIns,
+    ]);
+
+    test('has an answer of its own for each option chosen, which comes back with the option', () => {
+      const answersTo = (...source: string[]) => display(many, { source, ...written }).data;
+      const { sourceEvent, sourceOther } = written;
+      expect(answersTo('event', 'other')).toEqual({ source: ['event', 'other'], ...written });
+      expect(answersTo('other')).toEqual({ source: ['other'], sourceOther });
+      expect(answersTo('friend')).toEqual({ source: ['friend'] });
+      expect(answersTo('friend', 'event')).toEqual({ source: ['friend', 'event'], sourceEvent });
+      expect(display(one, { source: 'event', ...written }).data).toEqual({
+        source: 'event',
+        sourceEvent,
+      });
+      expect(display(one, { source: 'friend', ...written }).data).toEqual({ source: 'friend' });
+    });
+
+    test('is required by itself, and says which option to draw it under', () => {
+      const displayed = display(many, { source: ['event', 'other'], sourceEvent: 'Spring fair' });
+      expect(displayed.issues).toEqual([{ key: 'sourceOther', code: 'required' }]);
+      expect(questionIn(displayed, 'sourceOther')).toMatchObject({
+        status: 'shown',
+        writeInFor: { question: 'source', option: 'other' },
+      });
+      expect(display(many, {}).valid).toBe(true);
+    });
+
+    test('is asked by itself when its option is a default', () => {
+      const displayed = display(
+        composeFreeForm([{ ...source, default: 'other' }, ...writeIns]),
+        {},
+      );
+      expect(questionIn(displayed, 'source')).toMatchObject({ status: 'automatic' });
+      expect(questionIn(displayed, 'sourceOther')).toMatchObject({
+        status: 'shown',
+        required: true,
+      });
     });
   });
 

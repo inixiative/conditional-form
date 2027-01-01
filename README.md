@@ -15,7 +15,7 @@ A form is a list of questions in order, and **a question reads only the ones abo
 | --- | --- | --- |
 | `form` | the bucket | `formQuestions` |
 | `formQuestion` | a question on this form | `id`, `question`, `position`, `conditions`, `required`, `default`, `reask` |
-| `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `model`, `conditions`, `options` |
+| `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `model`, `writeInFor`, `conditions`, `options` |
 | `option` | what a question can be answered with | `id`, `value`, `label`, `description`, `position`, `conditions` |
 
 ```ts
@@ -95,6 +95,45 @@ const questions = composeFreeForm([
 - **An option answers with its `id`**, or with its `value` when it has none. Conditions compare with that, and it must be of the question's type: with text ids the question is a `String`, even when the values are numbers.
 - **`required`, `default` and `reask`** work here too.
 
+## Let someone write their own
+
+A write-in is a question of its own, with its own key and its own answer. `writeInFor` says which option it goes with:
+
+```ts
+composeFreeForm([
+  {
+    key: 'source',
+    type: 'String[]',
+    input: 'checkboxes',
+    label: 'How did you hear about us?',
+    options: ['Friend', { value: 'event', label: 'Event' }, { value: 'other', label: 'Other' }],
+  },
+  {
+    key: 'sourceEvent',
+    type: 'String',
+    input: 'text',
+    label: 'Which event?',
+    required: true,
+    writeInFor: { question: 'source', option: 'event' },
+  },
+  {
+    key: 'sourceOther',
+    type: 'String',
+    input: 'text',
+    label: 'Tell us more',
+    required: true,
+    writeInFor: { question: 'source', option: 'other' },
+  },
+]);
+```
+
+With both chosen, the answers are `{ source: ['event', 'other'], sourceEvent: 'Spring fair', sourceOther: 'A podcast' }`.
+
+- **It is asked only while its option is the answer, or one of them.** That is added to its own `conditions`, so you don't write it. It can be of any type, and it goes below the question it is for.
+- **`option`** is what the option answers: its `id`, or its `value` when it has none.
+- **To draw it under its option**, read `writeInFor` on the displayed question. When the question it is for isn't `shown`, as its answer is a default or the only option left, draw the write-in by itself.
+- **In a stored form**, the column can hold just the `id` of the option, as an option belongs to one question: `question: { columns: { writeInFor: 'writeInForOptionId' } }`. One kept in Json can hold `{ question, option }`.
+
 ## Serve one person's form
 
 ```ts
@@ -131,7 +170,7 @@ What those decide is worked out on the server, and only questions are sent. So o
 // in California the browser gets: { field: 'employees', operator: 'greaterThan', value: 50 }
 ```
 
-- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too. What only a mix of conditions rules out can stay in the form, and never shows.
+- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does a write-in for one. What only a mix of conditions rules out can stay in the form, and never shows.
 - **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it. So is a test with theirs on the left and an answer on the right: put the answer in `field`.
 - **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
 - **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
@@ -171,7 +210,7 @@ With several answers, say how many of them, with an `arrayOperator`:
 - **No row is sent.** The server tries each option, and the browser gets `{ field: 'templateId', operator: 'in', value: ['t1', 't3'] }`.
 - **Compare the row with a value, the actor or the context**, not with another answer: that is refused.
 - **One question for each model.** For two whose options are templates, pass the rows under a second name, such as `BackupTemplate`.
-- **An option without a row** reads as a row with nothing in it. Without an answer there is no row.
+- **An option without a row**, such as one with a write-in, reads as a row with nothing in it. Without an answer there is no row.
 - **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing.
 
 ## Check a form when it is saved

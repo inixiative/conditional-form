@@ -42,6 +42,51 @@ describe('composeFreeForm', () => {
     }
   });
 
+  describe('a write-in', () => {
+    const source = {
+      key: 'info.source',
+      type: 'String',
+      input: 'select',
+      label: 'Source',
+      options: ['friend', { id: 'other', value: 'x', label: 'Other' }],
+    } as const;
+    const writeInFor = { question: 'info.source', option: 'other' };
+    const isOther = { field: 'info.source', operator: 'equals', value: 'other' } as const;
+
+    test('is asked while its option is the answer, and its own conditions hold', () => {
+      const [, writeIn] = composeFreeForm([source, { ...notes, writeInFor }]);
+      expect(writeIn).toEqual({ ...composeFreeForm([notes])[0], writeInFor, conditions: isOther });
+      const conditions = { field: 'size', operator: 'greaterThan', value: 5 } as const;
+      expect(composeFreeForm([source, { ...notes, writeInFor, conditions }])[1]).toMatchObject({
+        conditions: { all: [isOther, conditions] },
+      });
+    });
+
+    test('waits for its option among several answers', () => {
+      const several = { ...source, type: 'String[]', input: 'checkboxes' } as const;
+      expect(composeFreeForm([several, { ...notes, writeInFor }])[1]).toMatchObject({
+        conditions: { ...isOther, operator: 'contains' },
+      });
+    });
+
+    test('is refused for an option that is not there', () => {
+      for (const wrong of [
+        { ...writeInFor, option: 'x' },
+        { ...writeInFor, question: 'source' },
+        { question: 'notes', option: 'other' },
+      ]) {
+        expect(() => composeFreeForm([source, { ...notes, writeInFor: wrong }])).toThrow(
+          `notes is the write-in for "${wrong.option}" of ${wrong.question}, which has no such option`,
+        );
+      }
+      const sizes = { ...source, type: 'Int', options: [1, 2] } as const;
+      const asText = { question: 'info.source', option: '2' };
+      expect(() => composeFreeForm([sizes, { ...notes, writeInFor: asText }])).toThrow(
+        'notes is the write-in for "2" of info.source',
+      );
+    });
+  });
+
   test('leaves behind what is empty or not its own', () => {
     const extra = { ...notes, description: null, conditions: null, options: [], cost: 9 };
     expect(composeFreeForm([extra])).toEqual([plainNotes]);

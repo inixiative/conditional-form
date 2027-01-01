@@ -59,6 +59,13 @@ describe('validateForm', () => {
 
   const refusedAlone: Record<string, [Partial<Question>[], string]> = {
     'the same question twice': [[{}, {}], 'notes is asked twice'],
+    'a write-in above its option': [
+      [
+        { writeInFor: { question: 'source', option: 'other' } },
+        { key: 'source', options: ['other'] },
+      ],
+      'notes reads source, which is not above it',
+    ],
     'an answer inside another': [
       [{ key: 'rules.max' }, { key: 'rules' }],
       "rules.max is inside another question's",
@@ -71,8 +78,11 @@ describe('validateForm', () => {
       [{ type: 'String[]', options: ['a', 3] }],
       'the option 3 answers notes with 3, which is not a String',
     ],
-    'a question without a type': [
-      [{ type: undefined, options: ['other'] }],
+    'a write-in for a question without a type': [
+      [
+        { type: undefined, options: ['other'] },
+        { key: 'why', writeInFor: { question: 'notes', option: 'other' } },
+      ],
       'notes has the type undefined',
     ],
     'a key that names the context': [[{ key: 'actor:User' }], 'actor:User is not a key'],
