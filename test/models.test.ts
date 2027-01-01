@@ -83,8 +83,8 @@ describe('a rule about the row that was picked', () => {
     );
   });
 
-  test('counts an option without a row, such as a write-in, as one with nothing in it', () => {
-    const [source, writeIn, why] = composeFreeForm([
+  test('counts an option without a row as one with nothing in it', () => {
+    const [source, why] = composeFreeForm([
       {
         key: 'templateId',
         type: 'String',
@@ -93,18 +93,18 @@ describe('a rule about the row that was picked', () => {
         model,
         options: [
           { id: 't1', label: 'One' },
-          { id: 'other', label: 'Other', writeIn: true },
+          { id: 'other', label: 'Other' },
         ],
       },
       { key: 'why', type: 'String', input: 'text', label: 'Why', conditions: isPro },
-    ]) as [ComposedQuestion, ComposedQuestion, ComposedQuestion];
-    const form = serve([source, writeIn, why]);
+    ]) as [ComposedQuestion, ComposedQuestion];
+    const form = serve([source, why]);
     const shownFor = (templateId: string) =>
       displayForm({ form, draft: { templateId } })
         .questions.filter(({ status }) => status === 'shown')
         .map(({ key }) => key);
     expect(shownFor('t1')).toEqual(['templateId', 'why']);
-    expect(shownFor('other')).toEqual(['templateId', 'templateIdWriteIn']);
+    expect(shownFor('other')).toEqual(['templateId']);
   });
 
   test('finds rows with a number as their id', () => {

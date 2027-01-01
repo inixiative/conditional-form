@@ -29,7 +29,6 @@ export const COLUMNS = {
     description: false,
     position: false,
     conditions: false,
-    writeIn: false,
   },
 } as const;
 

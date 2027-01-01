@@ -16,7 +16,7 @@ A form is a list of questions in order, and **a question reads only the ones abo
 | `form` | the bucket | `formQuestions` |
 | `formQuestion` | a question on this form | `id`, `question`, `position`, `conditions`, `required`, `default`, `reask` |
 | `question` | what is asked, on any form | `id`, `key`, `type`, `input`, `label`, `description`, `model`, `conditions`, `options` |
-| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions`, `writeIn` |
+| `option` | what can be picked | `id`, `value`, `label`, `description`, `position`, `conditions` |
 
 ```ts
 import { composeForm } from '@inixiative/conditional-form';
@@ -95,16 +95,6 @@ const questions = composeFreeForm([
 - **An option is picked by its `id`**, or by its `value` when it has none. Conditions compare with that, and it must be of the question's type: with text ids the question is a `String`, even when the values are numbers.
 - **`required`, `default` and `reask`** work here too.
 
-## Let someone write their own
-
-Put `writeIn: true` on an option, such as "Other". Picking it asks for text, in a required question of its own that comes right after:
-
-```ts
-{ source: 'event', sourceWriteIn: 'The spring fair' }
-```
-
-The pick stays an ordinary answer, so conditions and counts read it as before. Several options can be write-ins when one is picked, and only one when several are.
-
 ## Serve one person's form
 
 ```ts
@@ -141,7 +131,7 @@ What those decide is worked out on the server, and only questions are sent. So o
 // in California the browser gets: { field: 'employees', operator: 'greaterThan', value: 50 }
 ```
 
-- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too, and so does the text of a removed write-in. What only a mix of conditions rules out can stay in the form, and never shows.
+- **Everything that can't be reached is left out**: a question or option this person can't have, and whatever waits for it. A question that waits for a removed option goes too. What only a mix of conditions rules out can stay in the form, and never shows.
 - **The actor and the context are not sent.** A single value of theirs is, when an answer is compared with it. Comparing with a whole record is refused: name a field of it. So is a test with theirs on the left and an answer on the right: put the answer in `field`.
 - **A missing actor or context reads as no value**, as in `check()`. So `actor:User.role notEquals admin` is true when there is no actor: add an `exists` test to ask for one.
 - **A missing binding is refused**, even in a question this person can't have. Mark it `bindOptional: true` to let it be missing.
@@ -181,7 +171,7 @@ With several picks, say how many of them, with an `arrayOperator`:
 - **No row is sent.** The server tries each option, and the browser gets `{ field: 'templateId', operator: 'in', value: ['t1', 't3'] }`.
 - **Compare the row with a value, the actor or the context**, not with another answer: that is refused.
 - **One question for each model.** For two that pick a template, pass the rows under a second name, such as `BackupTemplate`.
-- **An option without a row**, such as a write-in, reads as a row with nothing in it.
+- **An option without a row** reads as a row with nothing in it.
 - **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing.
 
 ## Check a form when it is saved

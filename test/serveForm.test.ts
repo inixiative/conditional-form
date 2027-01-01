@@ -432,26 +432,6 @@ describe('an option this person cannot have', () => {
     expect(keysOf([when, text('why', { conditions })])).toEqual(['when', 'why']);
   });
 
-  test('takes the text of a write-in along', () => {
-    const source = (type: 'String' | 'String[]'): Question[] => [
-      {
-        key: 'source',
-        label: 'Source',
-        type,
-        input: type === 'String' ? 'select' : 'multiSelect',
-        options: [
-          'news',
-          'friend',
-          { value: 'other', label: 'Other', writeIn: true, conditions: isInternal },
-        ],
-      },
-    ];
-    for (const type of ['String', 'String[]'] as const) {
-      expect(keysOf(source(type), { tier: 'internal' })).toEqual(['source', 'sourceWriteIn']);
-      expect(keysOf(source(type), { tier: 'pro' })).toEqual(['source']);
-    }
-  });
-
   test('may leave one, which is then the answer', () => {
     const size = choice('size', { s: undefined, xl: isInternal });
     const questions = [
