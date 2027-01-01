@@ -171,7 +171,7 @@ With several picks, say how many of them, with an `arrayOperator`:
 - **No row is sent.** The server tries each option, and the browser gets `{ field: 'templateId', operator: 'in', value: ['t1', 't3'] }`.
 - **Compare the row with a value, the actor or the context**, not with another answer: that is refused.
 - **One question for each model.** For two that pick a template, pass the rows under a second name, such as `BackupTemplate`.
-- **An option without a row** reads as a row with nothing in it.
+- **An option without a row** reads as a row with nothing in it. Without a pick there is no row.
 - **Without `model` on the question**, `context:Template.isPro` reads a list of rows as if it were one, and finds nothing.
 
 ## Check a form when it is saved
@@ -185,7 +185,7 @@ It needs no bindings, and `serveForm` runs it too. It refuses:
 - **A question that reads itself or one below it**, in any of its conditions or its options'. Put the question that decides first. This is also why a form can't loop.
 - **Two questions with one key**, or a key inside another's.
 - **A condition on what is only around a question**: `configuration`, where the question is `configuration.rounds`.
-- **A test of a picked row that also reads another answer**, and one of several picks without an `arrayOperator`.
+- **A test of a picked row that also reads another answer.** With several picks it needs an `arrayOperator`, and with one pick it can't have one.
 - **A question that is wrong by itself**: no label, a type or an input that doesn't exist, an option or a default of another type.
 
 ## Display it

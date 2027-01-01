@@ -107,6 +107,19 @@ describe('a rule about the row that was picked', () => {
     expect(shownFor('other')).toEqual(['templateId']);
   });
 
+  test('reads no row while nothing is picked, and an empty one for an option without a row', () => {
+    const picker = choice('templateId', { t1: undefined, constructor: undefined }, { model });
+    const form = serve([
+      picker,
+      text('row', { conditions: answered('context:Template', { operator: 'exists' }) }),
+      text('name', { conditions: picked('name', { operator: 'exists' }) }),
+    ]);
+    const statusesFor = (templateId?: string) =>
+      displayForm({ form, draft: { templateId } }).questions.map(({ status }) => status);
+    expect(statusesFor()).toEqual(['shown', 'hidden']);
+    expect(statusesFor('constructor')).toEqual(['shown', 'shown']);
+  });
+
   test('finds rows with a number as their id', () => {
     const picker = text('templateId', {
       type: 'Int',
@@ -197,6 +210,10 @@ describe('is refused', () => {
       [{ ...template, model: 5 as never }],
       'the model of templateId must be a name',
     ],
+    'when one pick is read as several': [
+      [template, why(eachIsPro)],
+      'templateId takes one pick, so why must read context:Template without an arrayOperator',
+    ],
     'when several picks are read as one': [
       [templateIds, why(isPro)],
       'templateIds takes several picks, so why must read context:Template with an arrayOperator',
@@ -248,6 +265,38 @@ describe('a rule about several picked rows', () => {
         condition: { field: '$', operator: 'in', value: ['t1', 't3'] },
       }),
     );
+  });
+});
+
+describe('an option this person can not have', () => {
+  const isAdmin = answerIs('actor:User.role', 'admin');
+  const options = { t1: isAdmin, t2: undefined, t3: undefined };
+  const anyIsPro = each('any', answerIs('isPro', true));
+
+  test('is not named by a rule about one pick, or about several', () => {
+    expect(served(isPro, choice('templateId', options, { model }))).toEqual(
+      answered('templateId', { operator: 'in', value: ['t3'] }),
+    );
+    expect(served(anyIsPro, choice('templateIds', options, { ...several, model }))).toEqual(
+      answered('templateIds', {
+        arrayOperator: 'any',
+        condition: { field: '$', operator: 'in', value: ['t3'] },
+      }),
+    );
+  });
+
+  test('counts no row as picked when its whole question is left out', () => {
+    const picker = { ...templateIds, conditions: isAdmin };
+    expect(serve([picker, text('why', { conditions: anyIsPro })]).questions).toEqual([]);
+  });
+
+  test('is not named when its whole question is left out', () => {
+    const picker = { ...template, conditions: isAdmin };
+    const isOther = answered('templateId', { operator: 'equals', path: 'other' });
+    const why = text('why', { conditions: { any: [isPro, isOther] } });
+    const form = serve([picker, text('other'), why]);
+    expect(form.questions.map(({ key }) => key)).toEqual(['other', 'why']);
+    expect(JSON.stringify(form)).not.toMatch(/t1|t3/);
   });
 });
 

@@ -1,9 +1,10 @@
-import { type CheckOptions, type Condition, check, listFields } from '@inixiative/json-rules';
-import { attempt, intersection, uniq } from 'es-toolkit';
+import { type CheckOptions, type Condition, listFields } from '@inixiative/json-rules';
+import { intersection, uniq } from 'es-toolkit';
+import { set } from 'es-toolkit/compat';
 import { answerOf } from '../../shared/answerOf';
+import { holdsFor } from '../../shared/holdsFor';
 import { isList } from '../../shared/isList';
 import type { ComposedQuestion } from '../../shared/types';
-import { answersToRecord } from './answersToRecord';
 
 /** Settles a test of a question that comes out the same whichever option is picked, or none. So what
  *  waits for an option this person can't have never holds. */
@@ -19,13 +20,11 @@ export const resolveByOptions = (
   // Of a list, only these ask each pick by itself.
   if (isList(type) && !['contains', 'notContains'].includes(String(node.operator))) return test;
   const answers = options.map(answerOf).map((pick) => (isList(type) ? [pick] : pick));
-  // A pick that breaks the test fails it, as it does in the browser.
-  const results = [undefined, ...answers].map(
-    (answer) =>
-      attempt(() => check(test, answersToRecord({ [key]: answer }), checkOptions))[1] === true,
+  const results = [undefined, ...answers].map((answer) =>
+    holdsFor(test, set({}, key.split('.'), answer), checkOptions),
   );
   if (uniq(results).length === 1) return results[0] as boolean;
-  if (!['in', 'notIn'].includes(String(node.operator))) return test;
+  if (!['in', 'notIn'].includes(String(node.operator)) || !Array.isArray(node.value)) return test;
   // An option this person can't have isn't named either.
-  return { ...node, value: intersection([node.value].flat(), answers) } as Condition;
+  return { ...node, value: intersection(node.value, answers) } as Condition;
 };
